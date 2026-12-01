@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~17:50 (v13)**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~19:20 (v15)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,26 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PRIORIDAD AHORA (01/12 ~19:20, v15): después del verde, buscar la cinta HACIA ADELANTE
+
+En la Pi: conductor **D2**, V forzada **K** (activa desde v14) y **`VERDE_MODO = "camino"`** (3 s seguidos, activado a pedido
+de la usuaria). La usuaria pidió comprobar que la V no se pierda con la reversa nueva. Laptop (simulador, 1000 vueltas, verde
+a un paso al azar de cada vuelta, V medida con aviso −3..−9 cm y para):
+
+| | Completa | Izq | Der |
+| --- | --- | --- | --- |
+| v10 + verde "retroceso" | 89,7 % | 96 % | 90 % |
+| K + verde "retroceso" | 90,2 % | 98 % | 95 % |
+| **K + verde "camino" (en la Pi)** | **87,5 %** | **95 %** | **95 %** |
+
+La derecha de la V se mantiene; el costo es el que ya viste: al terminar los 3 s el carro queda al lado de la cinta con la
+cinta ADELANTE, el conductor se cree perdido y busca hacia ATRÁS. **Tarea:** que al terminar la acción del verde el conductor
+(o la acción misma, al final) busque **hacia adelante** hacia el lado donde vio la cinta por última vez (p. ej. `forzar_lado`
++ modo BUSCAR/GIRAR adelante unos pasos, o un `fin_adelante` en `RetrocesoCamino`), sin cortar los 3 s seguidos. Meta:
+completa ≥ la de "retroceso" (90 %) con los 3 s seguidos e izquierda/derecha de la V como con K. Si tocas
+`conductor_predictivo.py`, que solo cambie el comportamiento justo después del verde (barandas: nada más cambia).
+Lo de siempre: TODO OK, fila en `VERSIONES.md`, "PARA LA PI".
 
 ## PRIORIDAD AHORA (01/12 ~17:50, v13): (1) FORZAR la curva en la V  (2) verde = 3 s de reversa SEGUIDOS
 

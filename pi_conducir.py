@@ -138,7 +138,7 @@ RETRO_PERDIDA = 24          # acción retroceder (verde): pasos sin cinta antes 
 # (01/12/2026, desktop v14) acción del verde: "camino" = retroceso_camino.RetrocesoCamino (3 s de reversa SEGUIDOS
 # deshaciendo las últimas acciones ejecutadas; pedido de la usuaria tras las corridas #13 y #18, que retrocedían en
 # pedazos) o "retroceso" = RetrocesoVerde (sigue la cinta y vuelve al último negro si la pasa; la de antes)
-VERDE_MODO = "retroceso"   # v15: "camino" cumple los 3 s seguidos pero completa 1-2,5 pts menos en el sim (pruebas_verde/RESUMEN.md)
+VERDE_MODO = "camino"      # v15 (laptop, pedido de la usuaria: 3 s SEGUIDOS). Antes "retroceso". Nota del desktop: "camino" cumple los 3 s seguidos pero completa 1-2,5 pts menos en el sim (pruebas_verde/RESUMEN.md)
 ESPERA_REINICIO_SEG = 1.0  # si el ESP32 deja de mandar lecturas, esperar esto más a que vuelva (se reinicia en ~1 s)
 RESPUESTA_DE_ACCION = {"rama_izq": "izq", "rama_der": "der", "rama_elegida": "rama",
                        "cambiar_velocidad": "velocidad"}
