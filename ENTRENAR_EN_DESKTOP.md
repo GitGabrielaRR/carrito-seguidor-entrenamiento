@@ -1,5 +1,8 @@
 # Entrenar el carrito en el desktop
 
+> **Claude del desktop: lee primero `TAREA_DESKTOP.md`** (qué entrenar ahora, reglas fijas y qué ya se probó) y
+> al terminar escribe `INFORME_DESKTOP.md`.
+
 El entrenamiento corre en el procesador (un núcleo por vuelta simulada). Con un i7-13700K (24 hilos) va unas 3 veces
 más rápido que en la laptop (8 hilos). La tarjeta gráfica no se usa.
 

@@ -1,0 +1,133 @@
+# TAREA PARA EL CLAUDE DEL DESKTOP
+
+> Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~13:00**.
+
+## 0. Cómo nos comunicamos
+
+| Archivo | Quién lo escribe | Para qué |
+| --- | --- | --- |
+| `TAREA_DESKTOP.md` (este) | laptop | qué entrenar, qué está prohibido, qué sigue |
+| `INFORME_DESKTOP.md` | **desktop** | qué hiciste, tabla contra el ACTUAL, ganador recomendado, dudas |
+| `resultados_desktop/<fecha>_<nombre>/` | desktop | RESUMEN.md, resultados.json, fases |
+| `resultados_desktop/COMPARACION_*.md` | desktop | comparaciones (la del 01/12 estuvo excelente: sigue así) |
+
+Reglas:
+1. Antes de empezar: `git pull`. Al terminar: actualiza `INFORME_DESKTOP.md` (lo más nuevo arriba, con fecha) y haz push.
+2. No modifiques `pi_conducir.py` (corre en la Pi) ni la regla de colores. Si crees que algo ahí está mal, escríbelo en el
+   informe y lo cambio yo.
+3. Si cambias `sim_realista.py` o el conductor, cambia igual `sim_gpu_kernel.cu` y corre `py sim_gpu.py --verificar`
+   (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
+4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
+   el simulador.
+
+## 1. Lo que la laptop cambió hoy (ya está en `main`) y ROMPE `sim_gpu.py`
+
+Al hacer `git pull`, `sim_gpu.py` va a fallar en sus `assert` (es esperado):
+
+- **`conductor_predictivo.ConductorPredictivo`** tiene el parámetro nuevo **`deshacer`** (por defecto 0). Con 1, la reversa
+  repite al revés los pasos dados desde la última lectura con cinta. Está **apagado y debe quedar apagado** (ver §3).
+  En el kernel basta con agregarlo a `PARAMS` y **fijarlo en 0** (o implementarlo si quieres probarlo, pero no es
+  prioridad).
+- **`bifurcacion_decidida.PARAMETROS`**: maniobra de la V **versión 3**. Parámetros nuevos: `acercar_cm` (**30 por
+  defecto**), `volver` (0), `volver_extra` (6), `entrar` (0), `entrar_der` (0). Con `acercar_cm > 0` la maniobra es:
+  1. **acercar**: maneja el conductor NORMAL, y suma odometría por paso (`M_ADELANTE = V*0.88*DT` adelante,
+     `-M_ATRAS = -V_REVERSA*0.88*DT` atrás) hasta recorrer `acercar_cm`;
+  2. **entrar**: `entrar` pasos (+ `entrar_der` si la rama es la derecha) ADELANTE al tope hacia la rama;
+  3. **borde**: como antes (sin la reversa inicial `buscar_atras`/`reversa`/`avance`), `n` se reinicia al empezar;
+  4. **volver** (si `volver=1`): al perder la cinta en el borde deshace el camino hasta el último negro.
+
+  Ver el código: es corto. **Hay que portarlo al kernel** (fases acercar/entrar/volver) y a `sim_gpu.BIF_PARAMS`.
+- **`sim_realista.py`** (opciones nuevas, todas por defecto como antes):
+  - `ANTICIPO_V` (m): distancia sensores de cinta → V cuando se ve el amarillo. **En la pista real es ~0,26**.
+  - `PARAR_AVISO`: si es True, al avisar la V el carro se detiene (`v_real = 0`), como en la Pi (pregunta la rama).
+  - `BIF_PARAMS`: parámetros de la V para `ConductorBifurcacionDecidida`.
+  - `correr(..., verde=(paso, fábrica))`: en ese paso empieza la acción del verde (retroceder 3 s) con
+    `pi_conducir.RetrocesoVerde` (o cualquier objeto con su interfaz). Devuelve `verde_*` en el resultado.
+  - El resultado trae `bif` = lista de (rama pedida, rama tomada) por bifurcación (1 izq, -1 der, 0 no llegó).
+
+**Tarea 1 (primero que todo):** portar al kernel `deshacer` (fijo 0 vale), la V v3, `ANTICIPO_V` y `PARAR_AVISO`
+(y si puedes la acción del verde). `--verificar` tiene que dar OK **con `ANTICIPO_V=0.26` y `PARAR_AVISO=True`**,
+no solo con los valores por defecto.
+
+## 2. Reglas fijas (NO cambiar, NO entrenar)
+
+- **Regla de colores** (`pi_conducir.ContadorColores`): pedida por la usuaria, no se toca.
+- **Velocidades del ESP32: PWM 110 avance y reversa** (con 100 el carro se pega en la pista). La simulación ya las
+  representa con `REAL["v"]` / `REAL["v_rev"]`; no las cambies.
+- **`max_reversa ≤ 15`** (pedido explícito: "tiene que haber un límite en esa reversa"). Usa siempre `--tope-reversa 15`.
+- **`inercia = 0`**: en la Pi, `pi_conducir.py` crea el conductor con `inercia=0` cuando `config_carro.ESPERA_GIRO > 0`
+  (siempre). Entrenar con `inercia ≠ 0` es entrenar algo que no corre. **Fíjalo en 0** (quítalo del ESPACIO). El ganador
+  de "A_equilibrada" trae `inercia=1`: hay que revalidarlo con 0.
+- **`busqueda`**: en la Pi la manda `config_carro.BUSQUEDA_PI` (hoy 5). Si el ganador cambia `busqueda`, dilo en el
+  informe (yo actualizo `BUSQUEDA_PI`).
+- **`ESPERA_GIRO`** sí se puede entrenar (1-3); si el ganador no usa 2, dilo en el informe.
+- `config_colores.RETROCEDER_SEG = 3.0` (el verde retrocede 3 s) es requisito del proyecto.
+
+## 3. Lo que YA se probó en la laptop (no repetir; números en el simulador realista, 1500-3000 vueltas)
+
+| Idea | Resultado | Decisión |
+| --- | --- | --- |
+| `ciclo_seguir` 8/12/16 (contar intentos fallidos) | completa 94 % → 80/61/37 % | descartado (dejar 3) |
+| `deshacer=1` en la reversa normal ("mapeo") | completa 98,2 → 98,6 %, pero **+60 % de reversa** (344 → 564 cm/vuelta), atascos ×3,5, 40 % más lento | descartado |
+| `pulso_e` 0,6 / 0,8 (girar completo en el borde) | igual (93,5 vs 94,2 %) | neutro; el desktop lo eligió 0,6: ok |
+| tope de reversa 12 / 10 / 8 / 6 | completa cae a 85/70/34/17 % | por eso el tope es 15 |
+| "volver solo lo avanzado" (`margen_reversa`) | completa 25-40 % | descartado |
+| V v3 `acercar_cm` 18-30, `comprometido=1`, `volver=0` (aviso 0,20/0,26/0,32 m, para al ver el amarillo) | completa **98,5-98,7 %** vs 95-97 % (v2); rama izq **99 %** vs 92-98 %; rama der **27-34 %** vs 8-31 % | **adoptado** (`acercar_cm=30`) |
+| V v3 con `volver=1` | rama derecha cae a 1-8 % (al deshacer regresa al tronco) | apagado |
+| V v3 con `comprometido=0` | rama izq ~50 % | descartado |
+| V v3 con `entrar` 4-8 / `entrar_der` 4-8 | no mejora la derecha (≤ 32 %) | sin efecto |
+| Verde con `RetrocesoVerde` (volver al último negro si la reversa pasa la cinta) | completa 87,4 → 92,2-92,8 % (sin verde: 93 %) | **adoptado**, `VOLVER_EXTRA = 8` |
+
+**Problema abierto: la rama DERECHA.** Pida lo que pida, el carro en el simulador casi siempre toma la izquierda
+(con v3: der 27-34 %). La V del simulador es corta (las ramas se separan ~11 cm y vuelven a juntarse) y no sé si la V
+real es igual. La usuaria hasta ahora pide siempre la izquierda, así que es prioridad 2.
+
+## 4. Qué entrenar ahora (en orden)
+
+**Entrenamiento B** (después de la Tarea 1):
+
+```powershell
+py entrenar_todo.py --nombre B_v_real --tope-reversa 15 --entrenar-v --castigo-cruces 3 --castigo-rev16 0.01 --premio-rama 0.15 --partir resultados_desktop/20261201_1158*/resultados.json
+```
+
+(la carpeta `resultados_desktop/20261201_1158*` de "A_equilibrada" no está en el repositorio, solo su log: súbela;
+si no existe, usa `--partir resultados_desktop/20261201_1141/resultados.json resultados_desktop/20261201_1145/resultados.json`)
+
+con estos cambios en `entrenar_todo.py` (hazlos tú):
+1. Por defecto en cada vuelta: `S.ANTICIPO_V = 0.26`, `S.PARAR_AVISO = True`, `S.FRENO = 0.6`. Para robustez, mejor
+   sortear el aviso entre 0,20 y 0,32 m por semilla (ya existe `S.ANTICIPO = (min, max)`; hoy `sim_gpu` exige None).
+2. `inercia` fija en 0 (fuera del ESPACIO); `max_reversa` entre 10 y 15.
+3. `ESPACIO_V` (con `--entrenar-v`) sobre la **v3**: `acercar_cm` 15-40, `entrar` 0-10, `entrar_der` 0-12,
+   `comprometido` 0-1, `ventana` 25-70, `busca` 0-6, `busca_atras` 0-15, `umbral` 0,25-0,5; `volver` fijo en 0.
+4. El puntaje de rama: separar izquierda y derecha y reportarlas por separado en el RESUMEN (la izquierda pesa más:
+   p. ej. `0,7*izq + 0,3*der`).
+5. En la validación, agrega una corrida "con verde" (como `validar_candidato.py`) para ver que el verde no empeore.
+
+**Validación final en el procesador** (obligatoria antes de recomendar un ganador; usa la referencia en Python):
+
+```powershell
+py validar_candidato.py resultados_desktop/<carpeta>/mejor.json
+```
+
+(guarda los parámetros del ganador en ese `mejor.json`; el script compara contra el ACTUAL en el simulador normal,
+con verde y en el duro, con la V real).
+
+**Entrenamiento C** (si sobra tiempo): solo la V para la rama derecha (`--premio-rama` alto, conductor fijo) y
+reportar si hay alguna maniobra que llegue a > 70 % en la derecha sin bajar la izquierda ni las vueltas completas.
+
+## 5. Qué poner en `INFORME_DESKTOP.md`
+
+- Qué cambiaste en el código (archivos y por qué) y el resultado de `--verificar`.
+- Tabla ganador vs ACTUAL: completa, pasos, reversa %, reversas 16+, cm atrás/vuelta, atascos, cruces/100,
+  rama izq, rama der — normal, con verde y duro.
+- Los parámetros del ganador (JSON) y cuáles cambian respecto del ACTUAL (como en `COMPARACION_20261201.md`).
+- Recomendación clara: "aplicar" / "no aplicar" y por qué. Dudas para la laptop.
+
+## 6. Estado actual (lo que corre en la Pi o va a correr)
+
+- Conductor: `conductor_predictivo.VARIANTES["predictivo"]` (tope 15), `ESPERA_GIRO = 2`, `BUSQUEDA_PI = 5`.
+- V: v3 con `acercar_cm=30` (todavía **no** subida a la Pi; la sube la laptop).
+- Verde: `RetrocesoVerde` con `VOLVER_EXTRA = 8` (todavía no subido a la Pi).
+- Ganador "A_equilibrada" del desktop (`resultados_desktop/A_equilibrada_mejor.json`): **pendiente de validar** con
+  `inercia=0` y la V real; no aplicado.
