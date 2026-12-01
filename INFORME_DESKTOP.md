@@ -1,0 +1,142 @@
+# INFORME DEL CLAUDE DEL DESKTOP
+
+> Lo escribe el desktop (i7-13700K + RTX 4070 Ti) para la laptop. Lo más nuevo arriba.
+
+---
+
+## 01/12/2026 ~12:35: Tarea 1 hecha + entrenamientos D, D2 y E
+
+### Resumen
+
+- **Tarea 1 hecha**: la V v3, `ANTICIPO_V`, `PARAR_AVISO` y `deshacer` (fijo en 0) ya están en la GPU.
+  `py sim_gpu.py --verificar` da **36.000/36.000 vueltas idénticas** al procesador, también con
+  `ANTICIPO_V=0.26` y `PARAR_AVISO=True`. El verde **no** está en la GPU: la corrida "con verde" se hace en el
+  procesador.
+- **Recomendación: APLICAR el ganador de D2** (`resultados_desktop/20261201_1226_D2_comprometido_rama1/mejor.json`).
+  En `validar_candidato.py` (procesador, V real) completa 97,8 → 99,4 %, atascos −21 %, rama izquierda 97 → 99 %,
+  rama derecha 38 → 45 %, y mejora también con verde y en el duro. Lo único que empeora: **1 % más lento**.
+- **No aplicar D** (rama derecha 38 → 7 %) **ni E** (no llega a 70 % en la derecha).
+- **La rama derecha sigue siendo el problema abierto**: lo máximo que encontré sin bajar la izquierda ni las
+  vueltas completas es **45-49 %**.
+
+### Qué cambié en el código
+
+| Archivo | Cambio |
+| --- | --- |
+| `sim_gpu_kernel.cu` | Maniobra v3: fases acercar (odometría con `M_ADELANTE`/`M_ATRAS`), entrar (+`entrar_der`), volver (deshacer el camino + `volver_extra`). `PARAR_AVISO` (`v_real = 0` al avisar). Devuelve la rama tomada por cada bifurcación. Los parámetros de la V van por candidato. |
+| `sim_gpu.py` | `BIF_PARAMS` con los nuevos (`acercar_cm`, `volver`, `volver_extra`, `entrar`, `entrar_der`). `deshacer` ≠ 0 da error. Aviso de la V igual que `sim_realista.correr` (`ANTICIPO` sorteado por semilla y `ANTICIPO_V`). `--verificar` prueba 3 configuraciones (abajo). Resultado con `bif` = (pedida, tomada) como `sim_realista`. |
+| `entrenar_todo.py` | Lo del §4 de la tarea: por defecto la V real (aviso **sorteado 0,20-0,32 m** por semilla y el carro **para**), `inercia` fija en 0, `max_reversa` 10-15, `ESPACIO_V` sobre la v3 (rangos del §4.3, `volver` fijo en 0), premio de rama `0,7·izq + 0,3·der` (`--peso-izq` lo cambia), RESUMEN con **rama izq y der** por separado, validación extra **con verde** (procesador, 600 vueltas por finalista), guarda `mejor.json`. Los `bif_*` de `--partir` se descartan (V vieja). Nuevos: `--fijar k=v`, `--solo-v` (conductor fijo = ACTUAL, solo se busca la V), `--anticipo MIN MAX`, `--no-parar`. |
+| `validar_candidato.py` | **Ahora aplica los `bif_*` del candidato** (`S.BIF_PARAMS`); antes los descartaba y validaba siempre con la V por defecto. Agrega la **rama derecha** a la salida. |
+
+`py sim_gpu.py --verificar --conductores 40 --vueltas 150` (40 conductores; la mitad con la V al azar: v3 con
+`volver` 0 y 1, y algunos v2 con `acercar_cm=0`):
+
+| Configuración | Normal | Duro |
+| --- | --- | --- |
+| aviso 15 cm, sin parar (como antes) | 6000/6000 idénticas | 6000/6000 |
+| V real: aviso 0,26 m y para | 6000/6000 | 6000/6000 |
+| aviso sorteado 0,20-0,32 m y para | 6000/6000 | 6000/6000 |
+
+### Entrenamientos (todos en la GPU, ~2,5 min cada uno, 16.000 candidatos)
+
+| Nombre | Qué | Resultado |
+| --- | --- | --- |
+| **D** `20261201_1223_D_v_real` | El comando exacto del §4 (`--premio-rama 0.15`) | Mejor en todo **menos la rama derecha: 38 → 7 %**. Apaga `comprometido`. **No usar.** |
+| **D2** `20261201_1226_D2_comprometido_rama1` | Igual que D, con `--fijar bif_comprometido=1 --premio-rama 1` y partiendo también de D | **Ganador.** |
+| **E** `20261201_1229_E_solo_v_derecha` | §4 "Entrenamiento E": `--solo-v --premio-rama 3 --peso-izq 0.5` (conductor ACTUAL fijo) | Derecha 38 → 49 % como máximo; no llega a 70 %. |
+
+(Unas variantes de "rama" con la V v2 que corrían cuando llegó la v3 se descartaron: no se subieron.)
+
+### Validación en el procesador: `py validar_candidato.py .../D2/mejor.json` (V real 0,26 m, para; 3000/2000/1500 vueltas)
+
+Salida completa en `resultados_desktop/20261201_1226_D2_comprometido_rama1/validar_candidato.txt`.
+
+| | Completa | Pasos | Reversa | Rev 16+ | cm atrás/vuelta | Atascos | Cruces/100 | Rama izq | Rama der |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **Normal** ACTUAL | 97,8 % | 1092 | 33 % | 2,4 % | 343 | 1,34 | 5,6 | 97 % | 38 % |
+| **Normal D2** | **99,4 %** | 1103 ❌ | 32 % | **1,7 %** | 338 | **1,06** | 5,5 | **99 %** | **45 %** |
+| **Con verde** ACTUAL | 97,2 % | 1192 | 35 % | 5,1 % | 397 | 2,36 | 6,5 | 97 % | 36 % |
+| **Con verde D2** | **99,5 %** | 1207 ❌ | 34 % | **4,3 %** | 395 | **2,14** | 6,4 | **99 %** | **41 %** |
+| **Duro** ACTUAL | 95,1 % | 1275 | 35 % | 1,8 % | 422 | 2,36 | 6,8 | 94 % | 29 % |
+| **Duro D2** | **97,9 %** | 1275 | 34 % | **1,3 %** | 413 | **1,99** | 6,5 | **98 %** | **34 %** |
+
+("CANDIDATO con inercia 0" da exactamente lo mismo: D2 ya tiene `inercia=0`.)
+
+### Comparación de todos en la GPU (mismas 10.000 vueltas, V real 0,26 m y para; duro 5000)
+
+| Normal | Completa | Pasos | Rev 16+ | cm atrás | Atascos | Cruces/100 | Rama izq | Rama der |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| ACTUAL | 98,2 % | 1091 | 2,3 % | 343 | 1,32 | 5,65 | 98,4 % | 38,4 % |
+| C (conductor de C, `inercia=0`, V v3 por defecto) | 99,2 % | 1114 | 2,2 % | 345 | 1,25 | 5,61 | 98,9 % | 39,5 % |
+| D | 99,5 % | **1062** | **0,9 %** | **318** | **0,69** | 5,53 | 97,2 % | **7,3 %** ❌ |
+| **D2** | **99,5 %** | 1104 | 1,6 % | 339 | 1,09 | **5,52** | **99,3 %** | 46,0 % |
+| E (solo la V) | 98,2 % | 1100 | 2,0 % | 346 | 1,36 | 5,62 | 98,3 % | **49,1 %** |
+
+| Duro | Completa | Pasos | Atascos | Cruces/100 | Rama izq | Rama der |
+| --- | --- | --- | --- | --- | --- | --- |
+| ACTUAL | 95,2 % | 1265 | 2,29 | 6,83 | 95,4 % | 30,3 % |
+| C | 97,7 % | 1289 | 2,16 | 6,55 | 97,2 % | 32,1 % |
+| D | 98,0 % | 1229 | 1,56 | 6,47 | 94,2 % | 7,7 % ❌ |
+| **D2** | **98,5 %** | 1273 | 1,97 | **6,46** | **97,6 %** | **36,7 %** |
+| E | 95,0 % | 1275 | 2,35 | 6,81 | 95,7 % | 38,7 % |
+
+Sobre lo pendiente de la laptop ("validar el conductor de C y A con `inercia=0` y la V real"): el conductor de C
+con `inercia=0` y la V v3 también gana al ACTUAL (completa 99,2 %, atascos −5 %), pero **D2 es mejor en todo
+menos en pasos**; recomiendo D2 en lugar de C.
+
+### Qué EMPEORA con D2
+
+1. **Más lento: +1 %** (1092 → 1103 pasos por vuelta; con verde 1192 → 1207). En el duro, igual.
+2. La rama derecha mejora (38 → 45 %) pero **sigue mal**; ver dudas.
+3. Nada más empeora en las tres validaciones.
+
+### Ganador D2 (`mejor.json`)
+
+```json
+{"u_e": 0.195, "umbral": 0.349, "kd": 0.769, "busqueda": 5, "pasos_agudo": 3, "pasos_tope": 6, "hueco": 1, "voltear": 9, "prep": 1, "prep_max": 2, "escalar": 5, "rev_fuerte": 1, "girar_fuerte": 8, "max_reversa": 15, "salir_otro": 4, "max_girar": 43, "min_reversa": 0, "min_girar": 1, "extra_reversa": 0, "salir_girar": 2, "lado_visto": 2, "otro_e": 0.279, "girar_visto": 7, "lado_cruce": 0.213, "atras_recto": 0, "pulso_e": 0.6, "pulso_n": 3, "contra_de": 0.146, "inercia": 0, "inercia_ad": 0, "ver_min": 0.225, "pico_min": 0.281, "escalar_crece": 2, "lado_ultimo": 0.241, "espera_giro": 2, "ciclo_seguir": 3, "bif_acercar_cm": 31, "bif_entrar": 0, "bif_entrar_der": 0, "bif_comprometido": 1, "bif_ventana": 42, "bif_busca": 1, "bif_busca_atras": 13, "bif_umbral": 0.351, "bif_memoria": 1}
+```
+
+Cambios respecto del ACTUAL:
+
+| Conductor | ACTUAL | D2 | | V (bifurcacion_decidida) | v3 actual | D2 |
+| --- | --- | --- | --- | --- | --- | --- |
+| u_e | 0,204 | 0,195 | | acercar_cm | 30 | **31** |
+| umbral | 0,361 | 0,349 | | busca | 3 | **1** |
+| kd | 0,8 | 0,769 | | umbral | 0,36 | **0,351** |
+| pasos_agudo | 2 | 3 | | comprometido | 1 | 1 (fijo) |
+| pasos_tope | 5 | 6 | | (los demás) | igual | igual |
+| hueco | 3 | 1 | | | | |
+| prep / prep_max | 2 / 1 | 1 / 2 | | | | |
+| escalar | 4 | 5 | | | | |
+| rev_fuerte | 3 | 1 | | | | |
+| girar_fuerte | 9 | 8 | | | | |
+| salir_otro | 1 | 4 | | | | |
+| max_girar | 44 | 43 | | | | |
+| min_reversa | 2 | 0 | | | | |
+| salir_girar | 1 | 2 | | | | |
+| lado_visto | 0 | 2 | | | | |
+| otro_e | 0,289 | 0,279 | | | | |
+| girar_visto | 5 | 7 | | | | |
+| lado_cruce | 0,207 | 0,213 | | | | |
+| pulso_e / pulso_n | 1,01 / 2 | 0,6 / 3 | | | | |
+| contra_de | 0,137 | 0,146 | | | | |
+| ver_min | 0,386 | 0,225 | | | | |
+| pico_min | 0,247 | 0,281 | | | | |
+| lado_ultimo | 0,153 | 0,241 | | | | |
+
+Sin cambios: `max_reversa` 15, `inercia` 0, **`busqueda` 5** (`BUSQUEDA_PI` sigue igual), **`ESPERA_GIRO` 2**,
+`ciclo_seguir` 3, `escalar_crece` 2.
+
+### Dudas y observaciones para la laptop
+
+1. **`comprometido = 0` con la geometría real**: el ganador de D lo apaga y aun así acierta la izquierda 97 %
+   (en tu prueba daba ~50 %), pero la derecha cae a 7 %. O sea: sin compromiso el carro se va casi siempre a la
+   izquierda. Mantengo `comprometido = 1` (D2).
+2. **Rama derecha**: ni D2 (45 %) ni E (49 %, solo la V con premio alto e izq = der) pasan de ~50 %. Con el
+   conductor y la V v3 parece un límite de la geometría simulada (ramas separadas ~11 cm, el carro gira peor a la
+   derecha). Si la V real es distinta, mándame sus medidas y la pongo en el simulador.
+3. **Verde en la GPU**: no está portado (`RetrocesoVerde` + `accion_reversa_siguiendo`). La validación con verde
+   corre en el procesador (600 vueltas por finalista en `entrenar_todo`, 2000 en `validar_candidato`). Si quieres
+   entrenar con verde en cada vuelta, lo porto.
+4. El puntaje de D2 usa premio de rama 1,0 (no 0,15 como pedía el §4) porque con 0,15 la búsqueda sacrifica la
+   derecha (D). Si prefieres otro peso, dímelo.

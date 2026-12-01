@@ -61,8 +61,8 @@ ESPACIO_V = dict(acercar_cm=("ent", 15, 40), entrar=("ent", 0, 10), entrar_der=(
                  umbral=("real", 0.25, 0.5), memoria=("ent", 0, 1))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
-#   (hasta 10 por vuelta), rama = premio por acertar la rama: 0,7 x fracción izquierda + 0,3 x fracción derecha
-PESOS = dict(cruces=1.0, rev16=0.0, rama=0.0)
+#   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
+PESOS = dict(cruces=1.0, rev16=0.0, rama=0.0, izq=0.7)
 DURO = dict(S.REAL, vibra=(0.45, 0.70), golpe=(0.3, 0.9), golpe_grande=(0.01, 0.05), patina=(0.70, 0.95),
             brillo_min=(0.45, 0.9), pega=(0.1, 0.35), calib=(0.65, 1.15), friccion=(0.05, 0.15))
 N_VERDE = 600              # vueltas por finalista "con verde" (en el procesador: el verde no está en la GPU)
@@ -89,7 +89,7 @@ def puntaje(res, pesos=None):
     s -= p["rev16"] * sum(min(r["rev16"], 10) for r in res) / n
     if p["rama"]:
         izq, der = rama_lados(res)
-        s += p["rama"] * (0.7 * izq + 0.3 * der)
+        s += p["rama"] * (p["izq"] * izq + (1 - p["izq"]) * der)
     return s
 
 
@@ -160,6 +160,8 @@ def main():
     ap.add_argument("--castigo-cruces", type=float, default=PESOS["cruces"])
     ap.add_argument("--castigo-rev16", type=float, default=PESOS["rev16"])
     ap.add_argument("--premio-rama", type=float, default=PESOS["rama"])
+    ap.add_argument("--peso-izq", type=float, default=PESOS["izq"], help="peso de la rama izquierda en el premio")
+    ap.add_argument("--solo-v", action="store_true", help="conductor fijo (el ACTUAL): solo se busca la V (bif_*)")
     ap.add_argument("--partir", nargs="*", default=[], help="resultados.json de entrenamientos anteriores: su "
                     "ganador entra como punto de partida")
     ap.add_argument("--fijar", nargs="*", default=[], help="parámetros fijos, no se buscan: p. ej. bif_comprometido=1")
@@ -169,13 +171,18 @@ def main():
         k, v = x.split("=", 1)
         fijos[k] = float(v) if "." in v else int(v)
     import bifurcacion_decidida as BD
-    pesos = dict(cruces=a.castigo_cruces, rev16=a.castigo_rev16, rama=a.premio_rama)
+    pesos = dict(cruces=a.castigo_cruces, rev16=a.castigo_rev16, rama=a.premio_rama, izq=a.peso_izq)
+    if a.solo_v:
+        a.entrenar_v = True
     ESPACIO["max_reversa"] = ("ent", ESPACIO["max_reversa"][1], a.tope_reversa)
     cfg = dict(SIM, ANTICIPO=tuple(a.anticipo), PARAR_AVISO=not a.no_parar)
     poner_sim(cfg)
     if a.entrenar_v:
         for k, v in ESPACIO_V.items():
             ESPACIO["bif_" + k] = v
+    if a.solo_v:
+        for k in [k for k in ESPACIO if not k.startswith("bif_")]:
+            ESPACIO.pop(k)
     for k in fijos:
         ESPACIO.pop(k, None)
     import sim_gpu
@@ -213,6 +220,8 @@ def main():
                 c[k] = min(hi, max(lo, c[k]))
         c.update(fijos)
         return c
+    if a.solo_v:                                        # conductor fijo: solo el ACTUAL (con la V v3 de base)
+        manos = {"ACTUAL": manos["ACTUAL"]}
     manos = {n: ajustar(c) for n, c in manos.items()}
     base = int(rng.random() * 1e6) * 10
     A = list(range(base, base + P1)); B = list(range(base + 100000, base + 100000 + P2))
@@ -224,7 +233,8 @@ def main():
 
     motor = "GPU (sim_gpu.py)" if gpu else f"{a.hilos} hilos"
     config = dict(pesos=pesos, tope_reversa=a.tope_reversa, entrenar_v=a.entrenar_v, partir=a.partir, fijos=fijos,
-                  sim=cfg)
+                  sim=cfg, solo_v=a.solo_v)
+    base_sorteo = manos["ACTUAL"] if a.solo_v else {}   # con --solo-v el sorteo es solo de la V
     print(f"{motor}. {a.nombre} {config}", flush=True)
     print(f"Fase 1: {N1} candidatos x {P1} vueltas", flush=True)
     pfn = lambda res: puntaje(res, pesos)  # noqa: E731
@@ -235,7 +245,7 @@ def main():
             return pool.map(evaluar, [(c, sems, duro, pesos, cfg) for c in cs], chunksize=1)
 
         cands = list(manos.values()) + [vecino(rng.choice(list(manos.values())), rng, 0.15) for _ in range(N1 // 3)] \
-            + [dict(sortear(rng), **fijos) for _ in range(N1 - N1 // 3)]
+            + [dict(base_sorteo, **sortear(rng), **fijos) for _ in range(N1 - N1 // 3)]
         r1 = []
         if gpu:
             paso = max(1, len(cands) // 20)
