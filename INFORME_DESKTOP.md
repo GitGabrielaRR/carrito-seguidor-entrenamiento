@@ -20,9 +20,19 @@
 - **El caso de la #23 (llegar perdido a 7-9 cm) todavía NO se reproduce en el simulador:** la K acierta la derecha 98 %
   sin torcer, 95 % torcida y 89 % torcida y corrida 5 cm (en la pista fue 1 de 2). Le falta al simulador lo que pasa
   cuando la maniobra termina perdida y el conductor gira hacia la otra rama.
-- **En progreso — entrenamiento L:** solo la V (desde la K), llegada torcida −10..25° y corrida ±5 cm, puntaje = peor rama
-  por ángulo, castigo por cada paso atrás dentro de la V (la usuaria: "se fue un montón hacia atrás"), barandas dentro /
-  fuera, y los tres parámetros nuevos en la búsqueda.
+- **Entrenamiento L** (`resultados_desktop/<fecha>_L_V_caso23/`): solo la V (desde la K), llegada torcida −10..25° y
+  corrida ±5 cm, puntaje = peor rama por ángulo, castigo por cada paso atrás dentro de la V, barandas, y los tres
+  parámetros nuevos. **Resultado: mejora muy poco sobre la K** (GPU, mismas vueltas): derecha sin torcer 94,1 → 94,6 %,
+  torcida 90,7 → 91,9 %, −10° y 2 cm a la izquierda 89,7 → 93,0 %, +25° y 2 cm 80,3 → 80,5 %, duro torcida 83,3 → 84,4 %;
+  izquierda igual; completa −0,4 a −0,8 en el duro; la maniobra dura 2,5 pasos más. Casi no usa los arreglos nuevos
+  (`borde_min` 1, `busca_fin` 0, `post_bloqueo` 0). **No aplicar: seguir con la K.**
+- **Conclusión:** en el simulador la K ya está cerca del techo; la falla real de la #23 (≈ 50/50 llegando perdido) **no se
+  reproduce** (ahí la K acierta 89-98 %). Entrenar más sobre este simulador no la va a arreglar: primero hay que lograr que
+  el simulador falle como la pista. Sospechas: (a) en la pista el conductor normal gira a la IZQUIERDA apenas termina la
+  maniobra perdida (en la V1 de la #23: `.LR .LR DiLR` con la cinta bajo los dos sensores) y en el simulador no; (b) la
+  posición/rumbo al terminar la maniobra en la pista no la genera el simulador. **Pedido a la laptop:** de la #23 (y las
+  próximas V pidiendo la derecha), las lecturas crudas de los sensores en los ~20 pasos alrededor del final de la maniobra,
+  para reproducir ese instante en el simulador.
 
 ---
 
