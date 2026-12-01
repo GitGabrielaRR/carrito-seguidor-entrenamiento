@@ -111,7 +111,7 @@ class ConductorPredictivo:
                  razon_ciego=1.0, salir_girar=0, prep=0, prep_max=99, escalar=0, rev_fuerte=0,
                  girar_fuerte=0, lado_visto=0, atras_recto=0, otro_e=0.0, lado_e=None, girar_visto=0, lado_cruce=0.0,
                  pulso_e=0.0, pulso_n=2, contra_de=0.0, inercia=0, inercia_ad=0, ver_min=0.0, pico_min=0.0, escalar_crece=0, lado_ultimo=0.0,
-                 ciclo_seguir=3,
+                 ciclo_seguir=3, deshacer=0,
                  nombre="predictivo"):
         self.u_e, self.kd, self.umbral = u_e, kd, umbral
         self.pasos_agudo, self.pasos_tope, self.busqueda = pasos_agudo, pasos_tope, busqueda
@@ -174,6 +174,10 @@ class ConductorPredictivo:
         # maniobra solo cuenta como buena si después SIGUE la cinta estos pasos; antes bastaban 3 y una pérdida
         # en modo seguir no se contaba como intento fallido, así la maniobra decidida (escalar) nunca llegaba.
         self.ciclo_seguir = ciclo_seguir
+        # deshacer = 1 (pedido 01/12: "que guarde los últimos datos de negro y se devuelva por ese mismo lugar"): la
+        # reversa REPITE AL REVÉS los pasos dados desde la última lectura con cinta (mismo giro, sentido contrario;
+        # cada paso adelante se deshace con razon_ciego pasos atrás) y después sigue con la reversa normal.
+        self.deshacer = deshacer
         self.nombre = nombre
         self.reiniciar()
 
@@ -199,6 +203,8 @@ class ConductorPredictivo:
         self.volteado = False         # ya cambió de lado en esta maniobra
         self.dudoso = False           # el lado salió de un cambio a ciegas y no se ha confirmado
         self.ultima = None            # última acción que eligió este conductor
+        self.camino = []              # pasos desde la última lectura con cinta (para deshacer)
+        self.plan_rev = []
         self.e_visto = None           # último error que vio este conductor
         self.lado_forzado = None      # lado que pidió el envoltorio de bifurcación (forzar_lado)
         self.n_ciclos = 0             # ciclos reversa -> adelante seguidos sin volver a seguir la línea
@@ -226,6 +232,14 @@ class ConductorPredictivo:
         if modo == REVERSA:
             self.rev_hasta_ver = None; self.n_prep = 0; self.n_recto = 0; self.pico = 0.0; self.pico_e = 0.0
             self.n_ciego_inicio = self.n_ciego
+            self.plan_rev = []
+            if self.deshacer:
+                acum = 0.0
+                for d, g in reversed(self.camino):
+                    if d > 0:
+                        acum += self.razon_ciego
+                        while acum >= 1.0:
+                            self.plan_rev.append(g); acum -= 1.0
             self.limite_rev = self.max_reversa
             if self.margen_reversa:
                 self.limite_rev = min(self.max_reversa,
@@ -298,6 +312,10 @@ class ConductorPredictivo:
         elif not perc.is_lost:
             self.n_ciego = 0; self.volteado = False
         self.ultima = a
+        if not perc.is_lost:
+            self.camino = []
+        elif ACTIONS[a][0] != 0:
+            self.camino.append(ACTIONS[a])
         self.t += 1; self.n_modo += 1
         return a
 
@@ -356,6 +374,8 @@ class ConductorPredictivo:
             elif self.n_modo >= self.limite_rev:
                 self._cambiar(GIRAR)
                 return self._girar()
+            if self.plan_rev:
+                return ATRAS[self.plan_rev.pop(0)]   # deshaciendo el camino hasta el último negro
             return self._atras()            # la nariz gira hacia `lado`
 
         if self.modo == GIRAR:

@@ -43,6 +43,8 @@ REAL = dict(
 )
 ESPERA_GIRO = 3
 FRENO = 0.6      # fracción de la velocidad que queda en cada paso de freno (01/12: calibrar con las reversas reales)
+ANTICIPO_V = None  # m: distancia sensores de cinta -> V cuando se ve el amarillo (pista real ~0,26; None = la de config)
+PARAR_AVISO = False  # True: el carro se detiene al ver el amarillo (como la Pi, que pregunta la rama)
 LARGA = 31       # una reversa de más de estos pasos cuenta como 'larga'
 BIF_PARAMS = {}  # cambios a la maniobra de la V (bifurcacion_decidida.PARAMETROS)
 ANTICIPO = None  # (min, max) m: dónde avisa la V (en la pista real el amarillo deja los sensores ~26 cm antes)
@@ -69,6 +71,8 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
     env = simulador.Env(semilla, aleatorio=False)
     if ANTICIPO is not None:
         C.BIF_ANTICIPO = random.Random(semilla * 17 + 9).uniform(*ANTICIPO)
+    if ANTICIPO_V is not None:
+        C.BIF_ANTICIPO = ANTICIPO_V
     env.reset(pista=O.pista_real(random.Random(semilla * 13 + 5)))
     v_ad = C.V * f["v"]; v_at = C.V_REVERSA * f["v_rev"]
     dmax = math.radians(C.DMAX_GRADOS) * f["dmax"]; dmax_der = dmax * f["der"]
@@ -163,6 +167,8 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
                 env.bif_tomada[k] = env.rama
         if env.aviso_bif is not None:
             pol.avisar(env.aviso_bif)
+            if PARAR_AVISO:
+                v_real = 0.0                        # la Pi frena al contar el amarillo y pregunta la rama
         # métricas
         atras = d < 0
         rev += atras
@@ -189,7 +195,7 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
             done = True
     rama = [tk == lb for lb, tk in zip(env.bif_lado, env.bif_tomada) if tk != 0]
     res = dict(ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
-               perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado),
+               perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado), bif=list(zip(env.bif_lado, env.bif_tomada)),
                n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,
                **v_info)
     return res
