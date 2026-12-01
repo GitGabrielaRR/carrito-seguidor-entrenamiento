@@ -4,6 +4,63 @@
 
 ---
 
+## PARA LA PI (01/12/2026 ~12:45): LISTO PARA SUBIR
+
+El ganador D2 ya está aplicado en el repo (commit "Desktop: D2 aplicado..."). **No hay que cambiar nada más**:
+
+| Archivo | Cambio |
+| --- | --- |
+| `conductor_predictivo.py` | `VARIANTES["predictivo"]` = conductor D2. El anterior queda como `VARIANTES["predictivo 01dic manana"]`. |
+| `bifurcacion_decidida.py` | `PARAMETROS`: `acercar_cm` 30 → **31**, `busca` 3 → **1**, `umbral` 0,36 → **0,351** (lo demás igual, `comprometido=1`, `volver=0`). La v3 anterior queda como `PARAMETROS_V3_30CM`. |
+| `config_carro.py` | **Sin cambios**: `BUSQUEDA_PI = 5`, `ESPERA_GIRO = 2` (D2 usa esos mismos). |
+| `pi_conducir.py`, regla de colores, `config_colores.py` | **Sin tocar.** |
+
+Comprobado aquí después de aplicarlo:
+- `py -m py_compile conductor_predictivo.py bifurcacion_decidida.py pi_conducir.py config_carro.py`: compila.
+- `crear("predictivo", busqueda=BUSQUEDA_PI, inercia=0)` (como en `pi_conducir.py`) da exactamente los parámetros
+  de D2, y `ConductorBifurcacionDecidida(base)` usa la V de D2.
+- El nuevo ACTUAL y `D2/mejor.json` dan **5000/5000 vueltas idénticas** (GPU), y el procesador coincide con la GPU
+  (200/200).
+- **Ojo:** desde ahora `validar_candidato.py` y `entrenar_todo.py` comparan contra este ACTUAL nuevo (D2).
+- El modo "solo ESP32" (`esp32/carrito_solo/conductor.h`) tiene su propia copia del conductor (la del 30/11:
+  `U_E 0,230`, `KD 0,310`...). No la toqué: no la usa la Pi.
+
+Validación que lo respalda (`validar_candidato.py`, procesador, V real 0,26 m, para al ver el amarillo, v3):
+
+| | Completa | Pasos | Rev 16+ | cm atrás/vuelta | Atascos | Cruces/100 | Rama izq | Rama der |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Normal: anterior → **D2** | 97,8 → **99,4 %** | 1092 → 1103 | 2,4 → 1,7 % | 343 → 338 | 1,34 → **1,06** | 5,6 → 5,5 | 97 → 99 % | 38 → **45 %** |
+| Con verde: anterior → **D2** | 97,2 → **99,5 %** | 1192 → 1207 | 5,1 → 4,3 % | 397 → 395 | 2,36 → 2,14 | 6,5 → 6,4 | 97 → 99 % | 36 → 41 % |
+| Duro: anterior → **D2** | 95,1 → **97,9 %** | 1275 → 1275 | 1,8 → 1,3 % | 422 → 413 | 2,36 → 1,99 | 6,8 → 6,5 | 94 → 98 % | 29 → 34 % |
+
+Empeora solo: **+1 % de pasos** (más lento) en normal y con verde.
+
+### Pendiente §0a: conductores de A/B/C con `inercia=0` y la V real (procesador, `validar_candidato.py`)
+
+Sin sus `bif_*` viejos (V v3 por defecto), `inercia=0`:
+
+| Normal | Completa | Pasos | Rev 16+ | Atascos | Cruces/100 | Rama izq | Rama der |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ACTUAL anterior | 97,8 % | 1092 | 2,4 % | 1,34 | 5,6 | 97 % | 38 % |
+| A (`inercia` 1 → 0) | 99,3 % | 1104 | 2,4 % | 1,19 | 6,0 ❌ | 99 % | 38 % |
+| B (`inercia` 1 → 0) | 99,6 % | 1100 | 2,2 % | 1,19 | 5,9 ❌ | 100 % | 41 % |
+| C | 99,1 % | 1115 | 2,2 % | 1,28 | 5,6 | 99 % | 38 % |
+| **D2** | 99,4 % | 1103 | **1,7 %** | **1,06** | **5,5** | 99 % | **45 %** |
+
+| Con verde / duro (completa) | Con verde | Duro |
+| --- | --- | --- |
+| ACTUAL anterior | 97,2 % | 95,1 % |
+| A | 99,2 % | 98,3 % |
+| B | 99,0 % | 97,8 % |
+| C | 98,5 % | 97,3 % |
+| **D2** | **99,5 %** | 97,9 % |
+
+Los tres funcionan con `inercia=0` (todos completan más que el ACTUAL anterior), pero D2 es mejor en atascos,
+reversas 16+, zigzag y rama derecha; A y B tienen más zigzag que el anterior. Por eso se aplica D2.
+(`resultados_desktop/A_mejor_conductor.json` es el mismo conductor A, con `inercia=1`.)
+
+---
+
 ## 01/12/2026 ~12:35: Tarea 1 hecha + entrenamientos D, D2 y E
 
 ### Resumen
@@ -12,7 +69,7 @@
   `py sim_gpu.py --verificar` da **36.000/36.000 vueltas idénticas** al procesador, también con
   `ANTICIPO_V=0.26` y `PARAR_AVISO=True`. El verde **no** está en la GPU: la corrida "con verde" se hace en el
   procesador.
-- **Recomendación: APLICAR el ganador de D2** (`resultados_desktop/20261201_1226_D2_comprometido_rama1/mejor.json`).
+- **Recomendación: APLICAR el ganador de D2 (ya aplicado: ver "PARA LA PI")** (`resultados_desktop/20261201_1226_D2_comprometido_rama1/mejor.json`).
   En `validar_candidato.py` (procesador, V real) completa 97,8 → 99,4 %, atascos −21 %, rama izquierda 97 → 99 %,
   rama derecha 38 → 45 %, y mejora también con verde y en el duro. Lo único que empeora: **1 % más lento**.
 - **No aplicar D** (rama derecha 38 → 7 %) **ni E** (no llega a 70 % en la derecha).

@@ -42,8 +42,11 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # Seguir el borde (la vieja): 52 % (54 % / 50 %). Se eligió el mejor equilibrio entre acertar y completar
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
 PARAMETROS = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=42,
-                  busca=3, busca_atras=13, memoria=1, umbral=0.36, comprometido=1, atras_recto=0,
-                  acercar_cm=30, volver=0, volver_extra=6, entrar=0, entrar_der=0)
+                  busca=1, busca_atras=13, memoria=1, umbral=0.351, comprometido=1, atras_recto=0,
+                  acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0)
+# (01/12/2026 ~12:30, DESKTOP, D2: entrenado junto con conductor_predictivo.VARIANTES["predictivo"]; ver INFORME_DESKTOP.md)
+# acercar_cm 30 -> 31, busca 3 -> 1, umbral 0,36 -> 0,351. La v3 de antes, por si hay que volver:
+PARAMETROS_V3_30CM = dict(PARAMETROS, busca=3, umbral=0.36, acercar_cm=30)
 # Versión 3 (01/12/2026, pista real). El amarillo se ve con los sensores de cinta ~26 cm ANTES de la V y en ese lado
 # hay una esquina de 45° a la derecha justo antes de la división. La v2 suponía los sensores ya en la V: retrocedía
 # (hasta 33 + 11 pasos), forzaba 15 pasos hacia la rama y, si se perdía, 13 pasos atrás a ciegas: regresaba por el

@@ -478,7 +478,14 @@ VARIANTES = {
     #   (01/12/2026 ~10:10, pedido del usuario: "tiene que haber un límite en esa reversa") max_reversa 17 -> 15.
     #   Simulador con el freno calibrado a las reversas reales: reversas de 16+ pasos 18 % -> 4 %, completa 95 -> 93,5 %.
     #   Topes más cortos (12) o "volver solo lo avanzado" no bajan lo retrocedido por vuelta y se pierde mucho más.
-    "predictivo": dict(u_e=0.204, umbral=0.361, kd=0.8, busqueda=5, pasos_agudo=2, pasos_tope=5, hueco=3, voltear=9, prep=2, prep_max=1, escalar=4, rev_fuerte=3, girar_fuerte=9, max_reversa=15, salir_otro=1, max_girar=44, min_reversa=2, min_girar=1, extra_reversa=0, salir_girar=1, lado_visto=0, otro_e=0.289, girar_visto=5, lado_cruce=0.207, atras_recto=0, inercia=0, inercia_ad=0, pulso_e=1.01, pulso_n=2, contra_de=0.137, ver_min=0.386, pico_min=0.247, escalar_crece=2, lado_ultimo=0.153),   # en pasos de 50 ms
+    #   (01/12/2026 ~12:30, DESKTOP, entrenamiento D2 en la GPU con la V real: aviso 0,20-0,32 m, para al ver el amarillo,
+    #   V v3 con comprometido=1, inercia=0, tope de reversa 15, castigo a cruces bruscos y a reversas de 16+ pasos, premio
+    #   por acertar la rama). validar_candidato.py (procesador, V real a 0,26 m): completa 97,8 -> 99,4 %, atascos
+    #   1,34 -> 1,06, reversas 16+ 2,4 -> 1,7 %, rama izq 97 -> 99 %, der 38 -> 45 %; con verde 97,2 -> 99,5 %; duro
+    #   95,1 -> 97,9 %. Empeora: +1 % de pasos (1092 -> 1103). Ver INFORME_DESKTOP.md. Va con la V de
+    #   bifurcacion_decidida.PARAMETROS (acercar_cm 31, busca 1, umbral 0,351). El anterior: "predictivo 01dic manana".
+    "predictivo": dict(u_e=0.195, umbral=0.349, kd=0.769, busqueda=5, pasos_agudo=3, pasos_tope=6, hueco=1, voltear=9, prep=1, prep_max=2, escalar=5, rev_fuerte=1, girar_fuerte=8, max_reversa=15, salir_otro=4, max_girar=43, min_reversa=0, min_girar=1, extra_reversa=0, salir_girar=2, lado_visto=2, otro_e=0.279, girar_visto=7, lado_cruce=0.213, atras_recto=0, pulso_e=0.6, pulso_n=3, contra_de=0.146, inercia=0, inercia_ad=0, ver_min=0.225, pico_min=0.281, escalar_crece=2, lado_ultimo=0.241, ciclo_seguir=3),   # en pasos de 50 ms
+    "predictivo 01dic manana": dict(u_e=0.204, umbral=0.361, kd=0.8, busqueda=5, pasos_agudo=2, pasos_tope=5, hueco=3, voltear=9, prep=2, prep_max=1, escalar=4, rev_fuerte=3, girar_fuerte=9, max_reversa=15, salir_otro=1, max_girar=44, min_reversa=2, min_girar=1, extra_reversa=0, salir_girar=1, lado_visto=0, otro_e=0.289, girar_visto=5, lado_cruce=0.207, atras_recto=0, inercia=0, inercia_ad=0, pulso_e=1.01, pulso_n=2, contra_de=0.137, ver_min=0.386, pico_min=0.247, escalar_crece=2, lado_ultimo=0.153),   # el de antes del D2 del desktop (en pasos de 50 ms)
     #   (22:05) lado_ultimo 0,15: en 1944 pérdidas reales acierta el lado 88 % (antes 80 %); simulador igual
     #   (22:10) ver_min 0,464 -> 0,3: con la calibración actual la reversa no daba la cinta por vista y llegaba a
     #   los 16 pasos en plena recta. Simulador igual o mejor. (Y en el ESP32 avance/reversa 120 -> 110: 93 -> 98 %)
