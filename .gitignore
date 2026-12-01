@@ -7,3 +7,5 @@ esp32/*/build/
 *.zip
 # pruebas rápidas del entrenamiento
 resultados_desktop/*_rapido/
+# salida de los entrenamientos (los resultados van en resultados_desktop/)
+entrenamiento*.log
