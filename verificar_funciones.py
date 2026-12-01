@@ -96,6 +96,8 @@ chequeo("F5f pausa de giro antes de cambiar de sentido", C.ESPERA_GIRO >= 1)
 chequeo("F5g ajuste de luz apagado", C.AJUSTE_LUZ is False)
 fuente = inspect.getsource(P)
 chequeo("F5h colores se cuentan con odometría (leer(color, avance))", "contador_colores.leer(color, avance)" in fuente)
+fuentes = "".join(open(f, encoding="utf-8").read() for f in ("pi_conducir.py", "pi_hardware.py", "interfaz_carro.py"))
+chequeo("F5i tiempos con reloj monótono (time.monotonic, no time.time)", "time.time()" not in fuentes)
 
 print()
 if fallas:

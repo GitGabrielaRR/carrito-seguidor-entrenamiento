@@ -292,10 +292,12 @@ def correr(a, interfaz=None, estado=None):
     if not a.simulado:
         print(f"Modo '{a.modo}'{' SIN MOTORES' if a.sin_motores else ''}. Arranca en 3 s... (Ctrl+C para parar)")
         time.sleep(3)
-    t0 = time.time()
+    # (01/12/2026, corrida #11) reloj MONÓTONO: la Pi no tiene reloj propio y al sincronizar la hora por internet
+    # la hora del sistema saltó 33 min en plena corrida -> "12 s sin ver la línea" falso y se detuvo.
+    t0 = time.monotonic()
 
     def reloj():
-        return (pasos * C.DT) if a.simulado else (time.time() - t0)
+        return (pasos * C.DT) if a.simulado else (time.monotonic() - t0)
 
     def aplicar(respuesta):
         """Hace lo que se decidió (por config_colores.py, la interfaz o el teclado).
@@ -564,7 +566,7 @@ def correr(a, interfaz=None, estado=None):
         esp.cerrar()
         log.close()
 
-    dur = pasos * C.DT if a.simulado else time.time() - t0
+    dur = pasos * C.DT if a.simulado else time.monotonic() - t0
     r_, v_, a_ = cuentas["ROJO"], cuentas["VERDE"], cuentas["AZUL"]
     lineas = ([] if numero is None else [f"CORRIDA #{numero}"]) + [f"Parado: {motivo}.",
               f"{pasos} pasos ({dur:.1f} s), {reversa / max(1, pasos):.1%} en reversa.",

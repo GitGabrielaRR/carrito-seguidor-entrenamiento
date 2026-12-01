@@ -1,0 +1,28 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #11
+Parado: 12.0 s sin ver la línea.
+1669 pasos (2066.0 s), 41.3% en reversa.
+Segmentos de color: rojo 1, verde 1, azul 1, amarillo (bifurcaciones) 0.
+Registro guardado en registros/20261201_145932_corrida011_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.289473684210526, 'negro': 2655}, 'der': {'blanco': 17.263157894736842, 'negro': 2898}, 'fecha': '2026-12-01 14:51'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '145', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq          455   27.3 %
+  adelante-der       366   21.9 %
+  girando-quieto     246   14.7 %
+  adelante-izq       192   11.5 %
+  frenado            187   11.2 %
+  adelante-centro    112    6.7 %
+  atras-der           85    5.1 %
+  atras-centro        26    1.6 %
+
+Eventos (4):
+  t    1.93 s  ROJO:cambiar_velocidad
+  t   24.79 s  VERDE:retroceder
+  t   27.83 s  retroceder: pasó la cinta, vuelve al último negro
+  t   68.29 s  AZUL:frenar

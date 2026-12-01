@@ -80,7 +80,7 @@ class ESP:
                 except ValueError:
                     continue
                 with self._cond:
-                    self.crudo = (valores[0], valores[1]); self.t_lectura = time.time(); self.n += 1
+                    self.crudo = (valores[0], valores[1]); self.t_lectura = time.monotonic(); self.n += 1
                     if len(valores) >= 6:
                         self.color = valores[2]; self.contadores = tuple(valores[3:6])
                     if len(valores) == 7:

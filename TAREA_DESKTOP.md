@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~17:00**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~16:00 (v11)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,42 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PRIORIDAD AHORA (01/12 ~16:00): menos tiempo "leyendo el mismo lugar" (conducción normal)
+
+Corridas nuevas en `registros_pi/`: `20261201_145932_corrida011*` y `20261201_153428_corrida012*` (v10, calibración nueva
+de las 14:51 con el sensor izquierdo arreglado: negro izq 2655 / der 2898; antes 939 / 1215). La usuaria dice que
+**ahora las vueltas le cuestan un poco más: se queda leyendo y leyendo el mismo lugar en algunos tramos** (menos que en
+la mañana). Medido en los registros (atasco = 3 s o más con avance neto < 5 cm; los de ~10 s son el freno del azul):
+
+| Corrida | Pasos | Reversa | Pausa de giro (`girando-quieto`) | Pérdidas / 100 pasos siguiendo | Atascos | Avance |
+| --- | --- | --- | --- | --- | --- | --- |
+| #4 (13:16, cal. 13:16) | 4052 | 34,8 % | 13,7 % | 13,8 | 17 (72 s) | 4,4 m/min |
+| #10 (14:52, cal. 14:51) | 4950 | 34,0 % | 16,4 % | 14,4 | 19 (78 s) | 4,5 m/min |
+| #11 (14:59) | 1669 | 33,9 % | 14,7 % | 12,9 | 9 (37 s) | 4,1 m/min |
+| **#12 (15:34)** | 1866 | **36,0 %** | **18,6 %** | **16,1** | 5 (16 s) | 4,9 m/min |
+
+Atascos de la #10 (inicio, duración): 21, 25, 32, 39, 47, 71, 79, 89, 120, 156, 160, 171, 193, 230, 246, 251, 258 s (3-5 s cada
+uno; la vuelta dura ~137 s, el rojo marca el inicio: 4,96 y 141,97 s). Una parte del tiempo se va en la **pausa de giro**
+(15-19 % de los pasos) y en reversas (34-36 %): la conducción hacia adelante siguiendo la cinta es ~45 %.
+
+**Lo que te pido (conducción normal, NO la V):**
+1. **Recalibrar el simulador con estas corridas** (#10, #11, #12: sensores arreglados y calibración nueva): que la
+   reversa, la pausa de giro, las pérdidas por 100 pasos y los atascos por minuto del simulador coincidan con la tabla
+   (ajustar `REAL` en `sim_realista.py`: brillo/`calib`, `vibra`, `corre`, `der`, `FRENO`...). Anota en el informe la
+   tabla real vs simulada antes y después. **Si cambias el simulador, `--verificar` GPU = CPU.**
+2. **Entrenar el CONDUCTOR** (`conductor_predictivo`) con la V congelada en v10 y barandas: castigar atascos, pasos en
+   pausa de giro y pérdidas; no subir reversas de 16+ ni cruces; completa ≥ el ACTUAL. Meta: **atascos −30 %** y menos
+   tiempo en pausa sin perder vueltas completas.
+3. Sobre la pausa de giro: la usuaria pidió "primero las ruedas y después el movimiento" (eso NO se quita). Puedes
+   probar `ESPERA_GIRO` 1 vs 2 y que la pausa sea solo cuando las ruedas cambian de lado, pero con la regla: las ruedas
+   tienen que llegar antes de arrancar.
+4. Lo de siempre: `git pull`, `verificar_funciones.py` TODO OK (ahora incluye F5i), fila en `VERSIONES.md`, "PARA LA
+   PI" solo si no empeora nada. La V sigue con la tarea anterior (ángulo de llegada) en segundo plano.
+
+Otros datos: la usuaria bajó la velocidad 2 (rojo) a PWM 145 (`v2`). La Pi se reinició sola a las 14:58 (energía); al
+sincronizar la hora a las 15:34 el reloj saltó 33 min y la #11 se paró con un "12 s sin línea" falso: **arreglado en
+v11** (`time.monotonic()`, F5i).
 
 ## RESPUESTA A TU DUDA (01/12 ~17:00): profundidad real de las dos V de la corrida #10
 
