@@ -43,7 +43,11 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
 PARAMETROS = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=42,
                   busca=1, busca_atras=13, memoria=1, umbral=0.351, comprometido=1, atras_recto=0,
-                  acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0)
+                  acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=8)
+# atras_extra / atras_extra_der (01/12/2026 ~13:30, pista real, corrida #4: pidiendo la DERECHA, la cinta se le escapaba
+#   por la derecha una y otra vez: la rama dobla más cerrado de lo que el carro gira a la derecha. La búsqueda retrocedía
+#   solo hasta volver a verla y avanzaba con el mismo ángulo): al reencontrar la cinta en esa reversa (nariz hacia la
+#   rama), seguir retrocediendo estos pasos más para ganar ángulo, como al manejar en una curva cerrada.
 # (01/12/2026 ~12:30, DESKTOP, D2: entrenado junto con conductor_predictivo.VARIANTES["predictivo"]; ver INFORME_DESKTOP.md)
 # acercar_cm 30 -> 31, busca 3 -> 1, umbral 0,36 -> 0,351. La v3 de antes, por si hay que volver:
 PARAMETROS_V3_30CM = dict(PARAMETROS, busca=3, umbral=0.36, acercar_cm=30)
@@ -74,14 +78,14 @@ class ConductorBifurcacionDecidida:
 
     def reiniciar(self):
         self.lado = 0; self.fase = None; self.n = 0; self.n_fase = 0; self.ultimo = 0
-        self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0
+        self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
         if hasattr(self.base, "reiniciar"):
             self.base.reiniciar()
 
     def avisar(self, lado):
         """lado: 1 = rama izquierda, -1 = rama derecha. Empieza la maniobra."""
         self.lado = lado; self.fase = "acercar" if self.acercar_cm else "buscar_atras"; self.n = 0; self.n_fase = 0
-        self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0
+        self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
 
     @property
     def activo(self):
@@ -170,6 +174,9 @@ class ConductorBifurcacionDecidida:
             if self.n >= self.ventana and not perc.is_lost:
                 self._terminar()
                 return self.base(perc)
+            if self.n_extra > 0:                    # atras_extra: terminar de ganar ángulo aunque no la vea
+                self.n_extra -= 1
+                return ATRAS[-lado]                 # nariz hacia la rama pedida
             if perc.is_lost and self.volver and self.camino and not self.perdido:
                 self._armar_regreso(); self._cambiar("volver")   # v3: volver al último negro
                 d, g = self.plan.pop(0)
@@ -183,6 +190,8 @@ class ConductorBifurcacionDecidida:
                     return ATRAS[-hacia]            # nariz hacia donde se vio la cinta
                 self._terminar()
                 return self.base(perc)
+            if self.perdido > self.busca:          # la reencontró retrocediendo: ganar ángulo antes de avanzar
+                self.n_extra = self.atras_extra + (self.atras_extra_der if lado < 0 else 0)
             self.perdido = 0
             if afuera >= self.umbral:
                 giro = lado             # la cinta sigue hacia afuera: girar hacia el lado pedido

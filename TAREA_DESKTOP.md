@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~13:00**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~13:40**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,27 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## NUEVO 01/12 ~13:40: rama DERECHA en la pista real (prioridad 1)
+
+La usuaria probó D2 en la pista: sigue muy bien la línea, pero **pidiendo la DERECHA siempre se va por la izquierda**
+(la izquierda sí funciona). Registro: `registros_pi/` no lo tiene aún; está en la Pi `registros/20261201_131642_corrida004*`
+(V en t=66,7 s y 172,1 s, las dos "der"). Lo que pasa: en la fase borde hacia la derecha la cinta se le escapa **por la
+derecha** cada 4-8 pasos (la rama dobla más cerrado de lo que el carro gira a la derecha: el giro derecho es más débil),
+la búsqueda retrocede solo hasta volver a verla y avanza con el mismo ángulo; tras 3-4 intentos la maniobra termina y el
+conductor normal se va a la izquierda. Además la fase acercar tardó 5 s (mucho ida y vuelta en la esquina de antes de la V).
+
+**Cambio en la laptop (ya en `main` y en la Pi):** `bifurcacion_decidida.PARAMETROS` tiene `atras_extra` (0) y
+**`atras_extra_der` (8)**: al reencontrar la cinta en la reversa de la búsqueda (fase borde), sigue retrocediendo esos pasos
+con la nariz hacia la rama pedida (+`atras_extra_der` si es la derecha) para ganar ángulo; se cumplen aunque deje de ver la
+cinta (`n_extra`, se revisa antes que `perc.is_lost`). Simulador (600 vueltas, V real 0,26 m): der 45 → **63 %**, izq 100 %,
+completa igual (con 4: 53 %, con 12: 52 %).
+
+**Esto vuelve a romper `sim_gpu.py`** (`BIF_PARAMS` no tiene `atras_extra`/`atras_extra_der`): portarlo al kernel y
+verificar. Después, **entrenar solo la V** (`--solo-v`, conductor fijo = ACTUAL) buscando `atras_extra` 0-10,
+`atras_extra_der` 0-16, `entrar_der`, `busca`, `busca_atras`, `acercar_cm`, con `--peso-izq 0.5` (la derecha ahora importa
+tanto como la izquierda). Requisito: izquierda ≥ 98 % y completa ≥ el ACTUAL. Si algo supera 75 % en la derecha,
+déjalo aplicado y escribe "PARA LA PI" en el informe.
 
 ## 0a. Reparto del trabajo (pedido de la usuaria, 01/12 ~13:30)
 
