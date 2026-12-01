@@ -21,6 +21,14 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## ESTADO (01/12 ~17:20, v12): el J27 está ACTIVO en la Pi para la prueba A/B
+
+La laptop activó tu J27 (`VARIANTES["predictivo"]` = J27; el D2 quedó en `"predictivo D2"`), porque la queja principal de
+la usuaria es que "se queda leyendo el mismo lugar". `verificar_funciones.py` TODO OK, 8/8 vueltas simuladas.
+Notas de la pista que te sirven: la calibración de las 15:53 salió AL REVÉS en el sensor izquierdo (blanco 2141 / negro 18;
+la laptop restauró la de las 14:51: 14/2655 y 17/2898) y la usuaria puso la velocidad 2 (rojo) en PWM 85 (casi no mueve
+el motor; pendiente de que decida). Cuando lleguen corridas con el J27 te las paso para comparar con el D2.
+
 ## PRIORIDAD AHORA (01/12 ~16:00): menos tiempo "leyendo el mismo lugar" (conducción normal)
 
 Corridas nuevas en `registros_pi/`: `20261201_145932_corrida011*` y `20261201_153428_corrida012*` (v10, calibración nueva
