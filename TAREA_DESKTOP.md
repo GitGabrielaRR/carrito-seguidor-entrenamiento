@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~15:20**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~16:10**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,33 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PRIORIDAD AHORA (01/12 ~16:10): que la DERECHA salga SIEMPRE (v10 en la pista)
+
+v10 está en la Pi. Corrida real `registros_pi/20261201_145259_corrida010_predictivo.csv` (calibración nueva 14:51, los dos
+sensores ~2700-2900 sobre negro): **dos V pidiendo derecha; la primera FALLÓ (se fue a la izquierda) y la segunda SALIÓ
+BIEN.** La diferencia es **dónde estaba el carro al contar el amarillo**:
+
+| | V #1, t = 99,66 s (falló) | V #2, t = 245,48 s (bien) |
+| --- | --- | --- |
+| Al contar el amarillo (primera lectura amarilla) | t = 90,68 s, **siguiendo la cinta**: n = (0,02, 1,00) y al responder (1,00, 1,00): **sensores SOBRE la cinta** | t = 241,14 s, **perdido**: n = (0,01, 0,00): sensores **en el hueco** de la V |
+| Lo que hizo la v10 | no estaba perdido → se salta `buscar_atras` → `reversa` 14 pasos atrás-izq (nariz a la derecha) → la cinta pasa por los sensores y termina en el izquierdo (0,84) → `avance` corta enseguida (`cortar`, ya "en el borde") → `borde` derecho: recto, la pierde, `busca` 3 adelante-der, `busca_atras` atrás-izq... → termina a los 102,5 s y el conductor normal se va por la **izquierda** | `buscar_atras_der` 2 → `reversa` 14 (ve la cinta en el izquierdo) → `avance` 15 adelante-der al tope (cruza la rama derecha) → `borde` → termina y el conductor normal encuentra la cinta en el sensor derecho y sigue por la **derecha** |
+
+Interpretación (laptop): en la V #1 el carro ya iba **montado en el tramo inclinado de la rama IZQUIERDA** (los dos sensores en negro
+porque el tramo inclinado cruza bajo los dos); `reversa` 14 no alcanza para volver a la división y la maniobra parte del
+lado equivocado. En la V #2 estaba en el hueco, que es lo que el simulador produce casi siempre.
+
+**Lo que te pido:**
+1. En el simulador, **medir la rama derecha por estado de llegada**: (A) perdido en el hueco al avisar, (B) sobre la cinta
+   al avisar (y si se puede, sobre qué rama: izquierda/derecha/tronco). Repórtalo en el RESUMEN. Si el simulador casi
+   no produce (B), agrega variedad: aviso -0,02..-0,12 m y/o que el conductor llegue a la V ya cargado a un lado
+   (p. ej. error inicial o un pequeño giro sorteado justo antes del aviso).
+2. Agregar a la maniobra un camino para (B): si al empezar **ve la cinta**, retroceder RECTO una distancia fija para
+   volver a la división (parámetro nuevo, p. ej. `atras_tronco` / `atras_tronco_der`, 0-20 pasos) antes de `reversa`.
+   Y/o usar el patrón de los sensores al avisar (los dos en negro = sobre un tramo inclinado) para decidir cuánto.
+3. Entrenar solo la V con el puntaje = la peor rama **y el peor estado de llegada** (A o B). Meta: derecha ≥ 95 % en
+   los DOS estados, izquierda ≥ 98 %, completa ≥ el ACTUAL. Validar con `validar_candidato.py` y dejar "PARA LA PI".
+4. Como siempre: `git pull` antes, `py verificar_funciones.py` → TODO OK, fila v11 en `VERSIONES.md`.
 
 ## REGLA 0 (01/12 ~15:20): NO PERDER FUNCIONALIDADES
 
