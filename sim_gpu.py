@@ -54,7 +54,8 @@ assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETRO
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
 NSF = 33 + MAXB              # reales por semilla (enum SF_*)
-NOUT = 20 + 5 * MAXB         # resultados por vuelta (enum O_*)
+NOUT = 32 + 5 * MAXB         # resultados por vuelta (enum O_*; los 12 últimos: el verde)
+O_VERDE = 20 + 5 * MAXB
 MT_N = 624
 ESPERA_GIRO_DEF = 2          # como entrenar_todo._correr: p.pop("espera_giro", 2)
 
@@ -200,8 +201,12 @@ def _semillas(semillas, rangos, pool=None):
 _kernels = {}
 
 
-def _kernel():
+def _kernel(verde=False):
+    import pi_conducir as P
     defs = dict(
+        VERDE_MODO=int(bool(verde)), T_VERDE=int(3.0 / C.DT), RAZON_VERDE=C.V_REVERSA / C.V,
+        VOLVER_EXTRA=P.VOLVER_EXTRA, VOLVER_INTENTOS=P.VOLVER_INTENTOS, RETRO_EXTRA_MAX=P.RETRO_EXTRA_MAX,
+        RETRO_PERDIDA=P.RETRO_PERDIDA,
         UMBRAL_PERDIDA=comun.UMBRAL_PERDIDA, UMBRAL_LADO=comun.UMBRAL_LADO, SX=C.SX, SY=C.SY, SY2=C.SY ** 2,
         MEDIO_ANCHO=C.ANCHO_LINEA / 2, DT=C.DT, DS=C.DS, LARGO_EJES=C.L, FRENO=S.FRENO, OFF_MAX=O.OFF_MAX_REAL,
         LOST_MAX=C.LOST_MAX, PASOS_MAX=C.PASOS_MAX, LARGA=S.LARGA, DEG2RAD=math.pi / 180.0, MAXB=MAXB,
@@ -238,8 +243,10 @@ class _Subidas:
 _tanda = [8192]   # vueltas por lanzamiento (se ajusta sola para que cada uno dure ~0,4 s)
 
 
-def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
-    """Devuelve (salida [n_cands, n_semillas, NOUT] int32, datos de las semillas)."""
+def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None, verde=None):
+    """Devuelve (salida [n_cands, n_semillas, NOUT] int32, datos de las semillas).
+    verde: None, o el paso en que empieza el verde en cada semilla (lista; -1 = sin verde), con la acción de siempre
+    (pi_conducir.RetrocesoVerde), como sim_realista.correr(..., verde=(paso, P.RetrocesoVerde))."""
     cp = _cp()
     datos = _semillas(semillas, rangos, pool)
     sub = _Subidas(datos)
@@ -247,7 +254,8 @@ def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
     params = cp.asarray(np.array([v for v, _, _ in vecs], np.float64).ravel())
     espera = cp.asarray(np.array([e for _, e, _ in vecs], np.int32))
     bparams = cp.asarray(np.array([b for _, _, b in vecs], np.float64).ravel())
-    k = _kernel()
+    k = _kernel(verde is not None)
+    vt = cp.asarray(np.array(verde if verde is not None else [-1] * len(semillas), np.int32))
     total = len(cands) * len(semillas)
     salida = np.empty((total, NOUT), np.int32)
     base = 0; hilos = 128
@@ -256,7 +264,7 @@ def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
         out = cp.empty(n * NOUT, np.int32)
         t0 = time.perf_counter()
         k(((n + hilos - 1) // hilos,), (hilos,),
-          (np.int32(n), np.int32(len(semillas)), np.int32(base), params, espera, bparams, sub.si, sub.sf, sub.mt, sub.gn,
+          (np.int32(n), np.int32(len(semillas)), np.int32(base), params, espera, bparams, vt, sub.si, sub.sf, sub.mt, sub.gn,
            sub.hg, sub.pts, sub.alt, sub.en_bif, out))
         salida[base:base + n] = cp.asnumpy(out).reshape(n, NOUT)
         dt = time.perf_counter() - t0
@@ -286,6 +294,13 @@ def a_dicts(fila, datos):
                                    (int(x) for x in o[14 + 5 * MAXB:20 + 5 * MAXB]))),
                         n_rev=n_rev, pasos_rev=pasos_rev, rev16=rev16,
                         rev_cm=pasos_rev * C.DT * d["v_at"] * 100))
+        v = [int(x) for x in o[O_VERDE:O_VERDE + 12]]
+        if v[11]:
+            raise RuntimeError("el verde no cupo en el kernel (RV_MAX)")
+        res[-1].update(verde_activa=bool(v[0]), verde_off_max=v[9] / 1e6, verde_atras=v[6], verde_salio=bool(v[7]),
+                       verde_fin_perdida=None if v[8] < 0 else bool(v[8]))
+        res[-1].update(verde_t0=v[1], verde_pasos=v[2], verde_seguidas_max=v[3], verde_adelante=v[4],
+                       verde_tramos=v[5], verde_fin_off=v[10] / 1e6)
     return res
 
 

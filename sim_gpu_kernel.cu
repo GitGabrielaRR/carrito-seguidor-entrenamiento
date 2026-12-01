@@ -494,6 +494,86 @@ __device__ void bif_avisar(Bif* b, int lado) {
     b->ultimo = lado; b->perdido = 0; b->n_camino = 0; b->n_plan = 0; b->i_plan = 0; b->recorrido = 0.0; b->n_extra = 0; b->n_ad = 0;
 }
 
+// ------------------------------------------------------------------ verde: pi_conducir.RetrocesoVerde
+// (01/12/2026, desktop) la acción "retroceder" del verde, como pi_conducir.RetrocesoVerde + accion_reversa_siguiendo.
+#define RV_MAX 128
+
+struct RV {
+    int visto, volviendo, n_perdida, intentos, extra;
+    int n_cam; signed char cam[RV_MAX];
+    int n_plan, i_plan; signed char plan[RV_MAX];
+    int desborde;
+};
+
+__device__ void rv_init(RV* r) {
+    r->visto = 0; r->volviendo = 0; r->n_perdida = 0; r->intentos = 0; r->extra = 0;
+    r->n_cam = 0; r->n_plan = 0; r->i_plan = 0; r->desborde = 0;
+}
+
+// pi_conducir.accion_reversa_siguiendo
+__device__ __forceinline__ int rev_sig(const Perc* pc, int paso) {
+    int g;
+    if (pc->is_lost) g = -pc->side;
+    else if (fabs(pc->e) > 0.3) g = (paso % 2 == 0) ? (pc->e > 0 ? -1 : 1) : 0;
+    else g = 0;
+    return ATR(g);
+}
+
+__device__ __forceinline__ void rv_push_cam(RV* r, int a) {
+    if (r->n_cam < RV_MAX) r->cam[r->n_cam++] = (signed char)a; else r->desborde = 1;
+}
+
+__device__ __forceinline__ void rv_push_plan(RV* r, int a) {
+    if (r->n_plan < RV_MAX) r->plan[r->n_plan++] = (signed char)a; else r->desborde = 1;
+}
+
+// RetrocesoVerde._armar_regreso
+__device__ void rv_armar(RV* r, int lado) {
+    int atras = 0, hay_adelante = 0, primero_g = 0, primero = 1;
+    double acum = 0.0;
+    r->n_plan = 0; r->i_plan = 0;
+    for (int i = r->n_cam - 1; i >= 0; i--) {
+        int a0 = r->cam[i], d = -ACC_D(a0), g = ACC_G(a0);   // (-d, g) de reversed(camino)
+        if (primero) { primero_g = g; primero = 0; }
+        if (d > 0) {
+            atras += 1;
+            acum += RAZON_VERDE;
+            while (acum >= 1.0) { rv_push_plan(r, ADEL(g)); hay_adelante = 1; acum -= 1.0; }
+        } else {
+            rv_push_plan(r, ATR(g));
+        }
+    }
+    if (atras && !hay_adelante) rv_push_plan(r, ADEL(primero_g));
+    for (int i = 0; i < VOLVER_EXTRA; i++) rv_push_plan(r, ADEL(lado));
+    r->volviendo = 1; r->intentos += 1; r->n_cam = 0;
+}
+
+// RetrocesoVerde.paso: devuelve la acción o -1 (None); *lenta y *extra como en Python
+__device__ int rv_paso(RV* r, const Perc* pc, int n, int acabado, int* lenta, int* extra) {
+    for (;;) {
+        if (!pc->is_lost) {
+            r->visto = 1; r->n_cam = 0; r->n_plan = 0; r->i_plan = 0; r->volviendo = 0; r->n_perdida = 0;
+            if (acabado) return -1;
+            int a = rev_sig(pc, n); rv_push_cam(r, a); *lenta = 1; *extra = 0; return a;
+        }
+        if (r->volviendo) {
+            if (r->i_plan >= r->n_plan) return -1;
+            int a = r->plan[r->i_plan++];
+            r->extra += 1;
+            if (r->extra > RETRO_EXTRA_MAX) return -1;
+            *lenta = 0; *extra = 1; return a;
+        }
+        r->n_perdida += 1;
+        if (r->visto && r->intentos < VOLVER_INTENTOS && r->n_cam > 0 && (r->n_perdida >= 2 || acabado)) {
+            rv_armar(r, pc->side);
+            continue;                                // return self.paso(perc, n, tiempo_acabado)
+        }
+        if (acabado) return -1;
+        if (r->n_perdida > RETRO_PERDIDA) return -1;
+        int a = rev_sig(pc, n); rv_push_cam(r, a); *lenta = 1; *extra = 0; return a;
+    }
+}
+
 // ------------------------------------------------------------------ datos de cada semilla
 // enteros por semilla
 enum { SI_OFF, SI_N, SI_RETARDO, SI_IDX, SI_NBIF, SI_PSIDE, SI_PLAST, SI_PNLOST, SI_PLOST,
@@ -507,7 +587,7 @@ enum { SF_V_AD, SF_V_AT, SF_DMAX, SF_DMAX_DER, SF_T_TOPE, SF_T_CENTRO, SF_TAU, S
 // resultados por vuelta
 enum { O_OK, O_IDX, O_T, O_REV, O_LARGAS, O_ATASCOS, O_PERDIDAS, O_SEGUIR, O_CRUCES, O_RAMA, O_NREV,
        O_PASOS_REV, O_REV16, O_DESBORDE, O_TOMADA, O_LLEGADA = O_TOMADA + MAXB, O_MAN = O_LLEGADA + 4 * MAXB,
-       NOUT = O_MAN + 6 };
+       O_VERDE = O_MAN + 6, NOUT = O_VERDE + 12 };
 
 struct Env {
     double x, y, th, off;
@@ -564,6 +644,7 @@ __device__ void sense(Env* env, double* l_out, double* r_out) {
 extern "C" __global__ void correr_vueltas(
     int n_vueltas, int n_semillas, int base,
     const double* __restrict__ params, const int* __restrict__ espera, const double* __restrict__ bparams,
+    const int* __restrict__ verde_t,
     const int* __restrict__ si, const double* __restrict__ sf,
     const unsigned int* __restrict__ mt0, const double* __restrict__ gn0, const int* __restrict__ hg0,
     const double* __restrict__ pts, const double* __restrict__ alt, const unsigned char* __restrict__ en_bif,
@@ -621,9 +702,30 @@ extern "C" __global__ void correr_vueltas(
     (void)g_ant;
 
     int pasos_man = 0, rev_man = 0, n_rev_man = 0, rev16_man = 0, atascos_man = 0, ini_man = 0, pasos_pausa = 0;
+    // verde (sim_realista: verde=(paso, fábrica)); verde_t[sem] < 0 = sin verde
+    const int vt = VERDE_MODO ? verde_t[sem] : -1;
+    RV rv; int retro = 0, verde_hecho = 0, lenta = 0, t_fin = 0;
+    int v_activa = 0, v_t0 = -1, v_pasos = 0, v_smax = 0, v_adel = 0, v_tramos = 0, v_seg = 0, v_atras = 0, v_salio = 0;
+    int v_fin_perdida = -1; double v_offmax = 0.0, v_finoff = 0.0;
     while (!done) {
         int man = bif.fase != F_NADA;               // este paso lo decide la maniobra de la V
-        if (!pre && !pendiente) a = bif_call(&bif, &pol, &perc);
+        if (vt >= 0 && !verde_hecho && t == vt) {
+            verde_hecho = 1; retro = 1; rv_init(&rv); t_fin = t + T_VERDE; v_activa = 1; v_t0 = t;
+        }
+        if (!pre && !pendiente) {
+            if (retro) {
+                int ln = 0, ex = 0;
+                int ar = rv_paso(&rv, &perc, t, t >= t_fin, &ln, &ex);
+                if (ar < 0) {
+                    retro = 0; lenta = 0; v_fin_perdida = perc.is_lost; v_finoff = env.off;
+                    a = bif_call(&bif, &pol, &perc);
+                } else {
+                    a = ar; lenta = ln; t_fin += ex;
+                }
+            } else {
+                a = bif_call(&bif, &pol, &perc);
+            }
+        }
         int d_n = ACC_D(a), g_n = ACC_G(a);
         if (!pre && !pendiente && espera_giro && d_ant != 0 && d_n != d_ant && (!PAUSA_SOLO_LADO || g_n != g_ant))
             pre = espera_giro;
@@ -633,6 +735,11 @@ extern "C" __global__ void correr_vueltas(
             if (!pre) pendiente = 1;
         } else {
             cmd_d = d_n; cmd_g = g_n; d_ant = d_n; g_ant = g_n; pendiente = 0;
+        }
+        if (retro) {                                 // continuidad de la reversa del verde (órdenes)
+            v_pasos += 1;
+            if (cmd_d < 0) { v_seg += 1; if (v_seg > v_smax) v_smax = v_seg; v_tramos += v_seg == 1; }
+            else if (cmd_d > 0) { v_seg = 0; v_adel += 1; }
         }
         int d, g;
         if (retardo) { d = q_d; g = q_g; q_d = cmd_d; q_g = cmd_g; }
@@ -654,8 +761,11 @@ extern "C" __global__ void correr_vueltas(
         double v_ped;
         if (d == 0 || pegado) v_ped = 0.0;
         else {
-            double base_v = (double)d * (d > 0 ? v_ad : v_at * 1.0);
+            double base_v = (double)d * (d > 0 ? v_ad : v_at * ((lenta && retro) ? 0.8 : 1.0));
             v_ped = base_v * (1 + gauss(&rng, 0.0, f_friccion));
+        }
+        if (retro) {
+            v_offmax = dmax2(v_offmax, env.off); v_atras += d < 0; v_salio |= env.off > OFF_MAX;
         }
         v_real += (v_ped - v_real) * (1 - exp(-DT / tau));
         if (d == 0) v_real *= FRENO;
@@ -741,6 +851,10 @@ extern "C" __global__ void correr_vueltas(
     o[O_OK] = ok; o[O_IDX] = env.idx; o[O_T] = t; o[O_REV] = rev; o[O_LARGAS] = largas; o[O_ATASCOS] = atascos;
     o[O_PERDIDAS] = perdidas; o[O_SEGUIR] = seguir; o[O_CRUCES] = cruces; o[O_RAMA] = rama; o[O_NREV] = n_rev;
     o[O_PASOS_REV] = pasos_rev; o[O_REV16] = rev16; o[O_DESBORDE] = bif.desborde;
+    o[O_VERDE] = v_activa; o[O_VERDE + 1] = v_t0; o[O_VERDE + 2] = v_pasos; o[O_VERDE + 3] = v_smax;
+    o[O_VERDE + 4] = v_adel; o[O_VERDE + 5] = v_tramos; o[O_VERDE + 6] = v_atras; o[O_VERDE + 7] = v_salio;
+    o[O_VERDE + 8] = v_fin_perdida; o[O_VERDE + 9] = (int)rint(v_offmax * 1e6); o[O_VERDE + 10] = (int)rint(v_finoff * 1e6);
+    o[O_VERDE + 11] = VERDE_MODO ? rv.desborde : 0;
     o[O_MAN] = pasos_man; o[O_MAN + 1] = rev_man; o[O_MAN + 2] = n_rev_man; o[O_MAN + 3] = rev16_man;
     o[O_MAN + 4] = atascos_man; o[O_MAN + 5] = pasos_pausa;
     for (int k = 0; k < MAXB; k++) {
