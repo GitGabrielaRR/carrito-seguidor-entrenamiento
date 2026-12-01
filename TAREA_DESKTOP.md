@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~14:10**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~14:50**.
 
 ## 0. Cómo nos comunicamos
 
@@ -21,33 +21,65 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
-## NUEVO 01/12 ~13:40: rama DERECHA en la pista real (prioridad 1)
+## PRIORIDAD AHORA (01/12 ~14:50): la V con la geometría MEDIDA
 
-La usuaria probó D2 en la pista: sigue muy bien la línea, pero **pidiendo la DERECHA siempre se va por la izquierda**
-(la izquierda sí funciona). Registro: `registros_pi/` no lo tiene aún; está en la Pi `registros/20261201_131642_corrida004*`
-(V en t=66,7 s y 172,1 s, las dos "der"). Lo que pasa: en la fase borde hacia la derecha la cinta se le escapa **por la
-derecha** cada 4-8 pasos (la rama dobla más cerrado de lo que el carro gira a la derecha: el giro derecho es más débil),
-la búsqueda retrocede solo hasta volver a verla y avanza con el mismo ángulo; tras 3-4 intentos la maniobra termina y el
-conductor normal se va a la izquierda. Además la fase acercar tardó 5 s (mucho ida y vuelta en la esquina de antes de la V).
+> Reemplaza a la sección "NUEVO 13:40" de antes (estaba basada en un dato falso). Reparto: **tú entrenas y simulas**;
+> la laptop interpreta las corridas reales de la Pi (`registros_pi/`) y sube a la Pi lo que tú dejes "PARA LA PI".
 
-**Cambio en la laptop (ya en `main` y en la Pi):** `bifurcacion_decidida.PARAMETROS` tiene `atras_extra` (0) y
-**`atras_extra_der` (8)**: al reencontrar la cinta en la reversa de la búsqueda (fase borde), sigue retrocediendo esos pasos
-con la nariz hacia la rama pedida (+`atras_extra_der` si es la derecha) para ganar ángulo; se cumplen aunque deje de ver la
-cinta (`n_extra`, se revisa antes que `perc.is_lost`). Simulador (600 vueltas, V real 0,26 m): der 45 → **63 %**, izq 100 %,
-completa igual (con 4: 53 %, con 12: 52 %).
+### Lo que pasa en la pista
 
-**Actualización ~14:10 (laptop, `optimizar_v.py`: solo la V, 160 combinaciones x 200 vueltas + las 10 mejores x 1000,
-aviso 20-32 cm y para):** quedó `umbral` 0,331, `ventana` 50, `atras_extra_der` 7 → derecha **62 %** (antes 56 %),
-izquierda 99,6 %, completa 99,7 %. Nuevo parámetro **`acercar_der`** (0 = igual que `acercar_cm`): comprometerse antes
-en la derecha (8-20 cm) empeora (30-48 %). Los ajustes de números llegan a ~60 %: para pasar de ahí hace falta una idea
-de maniobra distinta (p. ej. un giro de 3 puntos deliberado al llegar a la V cuando se pide la derecha, o seguir el
-borde con el punto medio corrido). Prueba ideas así en la GPU (es donde se pueden probar muchas).
+La usuaria pide la rama **derecha** y el carro **siempre se va por la izquierda** (la izquierda sí funciona). Corridas:
+`registros_pi/20261201_131642_corrida004*` (V en t=66,7 y 172,1 s) y `registros_pi/20261201_140332_corrida007*`
+(V en t=4,45 s). En la #7 la maniobra v3 pasó 6 s "acercándose" (ida y vuelta en la división, la cinta pasando de un
+sensor al otro) sin llegar a los 31 cm de odometría: nunca intentó la derecha.
 
-**Esto vuelve a romper `sim_gpu.py`** (`BIF_PARAMS` no tiene `atras_extra`/`atras_extra_der`): portarlo al kernel y
-verificar. Después, **entrenar solo la V** (`--solo-v`, conductor fijo = ACTUAL) buscando `atras_extra` 0-10,
-`atras_extra_der` 0-16, `entrar_der`, `busca`, `busca_atras`, `acercar_cm`, con `--peso-izq 0.5` (la derecha ahora importa
-tanto como la izquierda). Requisito: izquierda ≥ 98 % y completa ≥ el ACTUAL. Si algo supera 75 % en la derecha,
-déjalo aplicado y escribe "PARA LA PI" en el informe.
+### La V REAL (medida por la usuaria; foto: un hexágono alargado)
+
+- El carro llega por un **tronco RECTO**; la cinta se divide en dos tramos inclinados de **12 cm** (~42° del tronco),
+  que siguen como dos **lados rectos paralelos de 30 cm, separados 16 cm** (centro a centro), y se vuelven a juntar
+  con otros dos tramos inclinados. Cinta de **1,7 cm**.
+- Marca amarilla de **7 cm** (a lo largo de la cinta) x 10 cm, a 5 cm de la cinta, del lado **derecho** del carro. Su
+  borde más cercano a la V está a **14 cm** de la división (su borde de entrada a ~21 cm).
+- El sensor de color va **24 cm detrás** de los de cinta. Al **empezar** a ver el amarillo, los sensores de cinta ya
+  están ~3 cm **después** de la división; al contarlo (`ContadorColores`, 3 lecturas) y frenar (la Pi para y pregunta),
+  quedan **~6-9 cm DENTRO de la V** (sobre los tramos inclinados o en el hueco). Lo de "50 cm antes" era falso.
+- "Derecha" del carro = la rama del lado del amarillo.
+
+### Lo que ya encontró la laptop (simulador en el procesador, 1000 vueltas, aviso a -3..-9 cm, para)
+
+| Maniobra | Completa | Izq | Der |
+| --- | --- | --- | --- |
+| v3 `acercar_cm=31` (la que estaba en la Pi) | 99,9 % | 99 % | **3 %** (= lo que se ve en la pista) |
+| **v2 original** (`acercar_cm=0`: buscar_atras 33, reversa 11, avance 15, ventana 42, busca 3, umbral 0,36) | 99,2 % | 99 % | **70 %** |
+| v2 + `atras_extra_der` 7 | 99,1 % | 99 % | 70 % |
+| v3 inmediata (`acercar_cm` 0,5, entrar 0-3) | 99,6-99,7 % | 99 % | 42-48 % |
+| v3 `acercar_cm` 5 | 99,7 % | 99 % | 32 % |
+
+**Ya está en la Pi y en `main`: la v2 original** (`bifurcacion_decidida.PARAMETROS`, `acercar_cm=0`; la v3 quedó en
+`PARAMETROS_V3`). La laptop está corriendo `optimizar_v.py` (búsqueda de la v2 con esta geometría); si mejora, la
+sube y la anota aquí. **Tú haz la búsqueda grande.**
+
+### Lo que tienes que hacer (en orden)
+
+1. `git pull`. Portar a la GPU lo que falte: `atras_extra`, `atras_extra_der`, `acercar_der` (parámetros de la V),
+   **anticipo NEGATIVO** (el aviso llega después de la división: `S.ANTICIPO = (-0.09, -0.03)`; revisa que
+   `bif_aviso_idx = i0 - anticipo` funcione con negativos en el kernel) y `PARAR_AVISO`. `--verificar` con esa
+   configuración.
+2. **Ajustar la V del simulador a la medida** en `optimizar_pista_real.pista_real`: `BIF_ANGULO_GRADOS` ≈ 84
+   (2 x 42°), `BIF_ANCHO` 0,15-0,17, `BIF_LARGO` 0,28-0,32, **tronco recto** de al menos 0,30 m antes de la división
+   (hoy es una esquina de 45° a 0,24 m). Verifica que el tramo inclinado salga de ~12 cm.
+3. **Entrenar solo la V** (`--solo-v`, conductor fijo = ACTUAL) con aviso -0,09..-0,03 y para, sobre la **v2**
+   (`acercar_cm=0`): `buscar_atras`, `reversa`, `giro_reversa`, `avance_min`, `avance`, `cortar`, `ventana`, `busca`,
+   `busca_atras`, `umbral`, `atras_extra`, `atras_extra_der`; `comprometido` 0-1. Puntaje: **la peor de las dos ramas**
+   (min(izq, der)) castigando si completa menos que el ACTUAL o si la izquierda baja de 98 %.
+4. **Ideas de maniobra para pasar de 70 % en la derecha** (pruébalas en la GPU; impleméntalas en Python Y en el kernel):
+   - reversa inicial MÁS corta y avance distinto por lado (`reversa_der`, `avance_der`): la derecha gira más débil;
+   - giro de 3 puntos explícito para la derecha (atrás con la nariz a la derecha N pasos, adelante a la derecha M);
+   - usar qué sensor vio la cinta al contar el amarillo (dónde quedó el carro dentro de la V) para elegir cuánto
+     retroceder.
+5. Validar el ganador en el procesador (`validar_candidato.py` con `S.ANTICIPO=(-0.09,-0.03)`,
+   `S.PARAR_AVISO=True`) y dejarlo aplicado en `bifurcacion_decidida.PARAMETROS` con "PARA LA PI" en el informe.
+   Meta: **derecha ≥ 85 %, izquierda ≥ 98 %, completa ≥ el ACTUAL**.
 
 ## 0a. Reparto del trabajo (pedido de la usuaria, 01/12 ~13:30)
 
@@ -172,13 +204,9 @@ reportar si hay alguna maniobra que llegue a > 70 % en la derecha sin bajar la i
 - Los parámetros del ganador (JSON) y cuáles cambian respecto del ACTUAL (como en `COMPARACION_20261201.md`).
 - Recomendación clara: "aplicar" / "no aplicar" y por qué. Dudas para la laptop.
 
-## 6. Estado actual (lo que corre en la Pi o va a correr)
+## 6. Estado actual (lo que corre en la Pi)
 
-- Conductor: `conductor_predictivo.VARIANTES["predictivo"]` (tope 15), `ESPERA_GIRO = 2`, `BUSQUEDA_PI = 5`.
-- V: v3 con `acercar_cm=30` (todavía **no** subida a la Pi; la sube la laptop).
-- Verde: `RetrocesoVerde` con `VOLVER_EXTRA = 8` (todavía no subido a la Pi).
-- Variantes A/B/C del desktop (`COMPARACION_VARIANTES_20261201.md`): **muy buenas en el conductor** (completa 98-99 %,
-  atascos -40 %, C con menos zigzag que el ACTUAL) pero **sus parámetros de la V (`bif_*`) se entrenaron con la geometría
-  vieja** (aviso a 15 cm, sin parar, maniobra v2) y por eso apagan `comprometido` y bajan la rama: **no usar sus `bif_*`**;
-  la V es la v3. Pendiente en la laptop: validar el conductor de C y A con `inercia=0` y la V real (`validar_candidato.py`).
-  Si sale bien, lo aplico y lo subo a la Pi aunque el entrenamiento D no haya terminado.
+- Conductor: D2 (`VARIANTES["predictivo"]`, tope 15), `ESPERA_GIRO = 2`, `BUSQUEDA_PI = 5`.
+- V: **v2 original** (`acercar_cm=0`), por la geometría medida (ver "PRIORIDAD AHORA").
+- Verde: `RetrocesoVerde` con `VOLVER_EXTRA = 8`. Colores: `ContadorColores` (no se toca).
+- Sensores: el izquierdo falló entre 10:43 y 12:51 (barra torcida); la usuaria lo arregló y recalibró a las 13:16.
