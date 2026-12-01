@@ -106,7 +106,11 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
     ref_idx, ref_t = env.idx, 0
     perdidas = 0; seguir = 0; cruces = 0; e_prev = None; vis_prev = True
     llegada = [(-1, 0, 0)] * len(env.tr.bifs)      # estado al avisar cada V (ver _llegada); -1 = no llegó
+    # (01/12 ~16:40, desktop) métricas DENTRO de la maniobra de la V (desde el aviso hasta que termina), para separar lo
+    # que pasa en la V de la conducción normal. Solo miden: no cambian la vuelta.
+    pasos_man = rev_man = n_rev_man = rev16_man = atascos_man = 0; ini_man = False
     while not done:
+        man = pol.activo                            # este paso lo decide la maniobra de la V
         if verde is not None and t == verde[0]:
             retro = verde[1](); t_fin = t + int(3.0 / C.DT); v_info["verde_activa"] = True
         if not pre and not pendiente:
@@ -174,14 +178,19 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         # métricas
         atras = d < 0
         rev += atras
+        pasos_man += man; rev_man += atras and man
         if seguidas and not atras:
             eps.append(seguidas)
+            if ini_man:                             # la reversa empezó dentro de la maniobra
+                n_rev_man += 1; rev16_man += seguidas >= 16
+        if atras and not seguidas:
+            ini_man = man
         seguidas = seguidas + 1 if atras else 0
         largas += seguidas == LARGA
         if (env.idx - ref_idx) * C.DS >= 0.05:
             ref_idx, ref_t = env.idx, t
         elif t - ref_t >= 60:
-            atascos += 1; ref_idx, ref_t = env.idx, t
+            atascos += 1; atascos_man += man; ref_idx, ref_t = env.idx, t
         vis = not env.perc.is_lost
         if d > 0 and vis:
             seguir += 1
@@ -196,7 +205,8 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         elif env.off > C.OFF_MAX or env.lost > C.LOST_MAX or t >= C.PASOS_MAX:
             done = True
     rama = [tk == lb for lb, tk in zip(env.bif_lado, env.bif_tomada) if tk != 0]
-    res = dict(llegada=llegada, ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
+    res = dict(llegada=llegada, pasos_man=pasos_man, rev_man=rev_man, n_rev_man=n_rev_man, rev16_man=rev16_man,
+               atascos_man=atascos_man, ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
                perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado), bif=list(zip(env.bif_lado, env.bif_tomada)),
                n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,
                **v_info)

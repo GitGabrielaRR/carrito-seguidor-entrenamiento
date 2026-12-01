@@ -499,7 +499,8 @@ enum { SF_V_AD, SF_V_AT, SF_DMAX, SF_DMAX_DER, SF_T_TOPE, SF_T_CENTRO, SF_TAU, S
        SF_FASE0, SF_FASE1, SF_LARGO0, SF_LARGO1, SF_X, SF_Y, SF_TH, SF_OFF, SF_PL, SF_PR, SF_PE, SF_PEPREV, NSF };
 // resultados por vuelta
 enum { O_OK, O_IDX, O_T, O_REV, O_LARGAS, O_ATASCOS, O_PERDIDAS, O_SEGUIR, O_CRUCES, O_RAMA, O_NREV,
-       O_PASOS_REV, O_REV16, O_DESBORDE, O_TOMADA, O_LLEGADA = O_TOMADA + MAXB, NOUT = O_LLEGADA + 3 * MAXB };
+       O_PASOS_REV, O_REV16, O_DESBORDE, O_TOMADA, O_LLEGADA = O_TOMADA + MAXB, O_MAN = O_LLEGADA + 3 * MAXB,
+       NOUT = O_MAN + 5 };
 
 struct Env {
     double x, y, th, off;
@@ -610,7 +611,9 @@ extern "C" __global__ void correr_vueltas(
     double e_prev = 0.0;
     (void)g_ant;
 
+    int pasos_man = 0, rev_man = 0, n_rev_man = 0, rev16_man = 0, atascos_man = 0, ini_man = 0;
     while (!done) {
+        int man = bif.fase != F_NADA;               // este paso lo decide la maniobra de la V
         if (!pre && !pendiente) a = bif_call(&bif, &pol, &perc);
         int d_n = ACC_D(a), g_n = ACC_G(a);
         if (!pre && !pendiente && espera_giro && d_ant != 0 && d_n != d_ant) pre = espera_giro;
@@ -690,11 +693,16 @@ extern "C" __global__ void correr_vueltas(
         // métricas
         int atras = d < 0;
         rev += atras;
-        if (seguidas && !atras) { n_rev += 1; pasos_rev += seguidas; rev16 += seguidas >= 16; }
+        pasos_man += man; rev_man += atras && man;
+        if (seguidas && !atras) {
+            n_rev += 1; pasos_rev += seguidas; rev16 += seguidas >= 16;
+            if (ini_man) { n_rev_man += 1; rev16_man += seguidas >= 16; }
+        }
+        if (atras && !seguidas) ini_man = man;
         seguidas = atras ? seguidas + 1 : 0;
         largas += seguidas == LARGA;
         if ((double)(env.idx - ref_idx) * DS >= 0.05) { ref_idx = env.idx; ref_t = t; }
-        else if (t - ref_t >= 60) { atascos += 1; ref_idx = env.idx; ref_t = t; }
+        else if (t - ref_t >= 60) { atascos += 1; atascos_man += man; ref_idx = env.idx; ref_t = t; }
         int vis = !perc.is_lost;
         if (d > 0 && vis) seguir += 1;
         if (vis_prev && !vis) perdidas += 1;
@@ -711,6 +719,8 @@ extern "C" __global__ void correr_vueltas(
     o[O_OK] = ok; o[O_IDX] = env.idx; o[O_T] = t; o[O_REV] = rev; o[O_LARGAS] = largas; o[O_ATASCOS] = atascos;
     o[O_PERDIDAS] = perdidas; o[O_SEGUIR] = seguir; o[O_CRUCES] = cruces; o[O_RAMA] = rama; o[O_NREV] = n_rev;
     o[O_PASOS_REV] = pasos_rev; o[O_REV16] = rev16; o[O_DESBORDE] = bif.desborde;
+    o[O_MAN] = pasos_man; o[O_MAN + 1] = rev_man; o[O_MAN + 2] = n_rev_man; o[O_MAN + 3] = rev16_man;
+    o[O_MAN + 4] = atascos_man;
     for (int k = 0; k < MAXB; k++) {
         o[O_TOMADA + k] = bif_tomada[k];
         o[O_LLEGADA + 3 * k] = lleg_e[k]; o[O_LLEGADA + 3 * k + 1] = lleg_r[k]; o[O_LLEGADA + 3 * k + 2] = lleg_p[k];

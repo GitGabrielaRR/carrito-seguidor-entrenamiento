@@ -53,7 +53,7 @@ assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETRO
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
 NSF = 30                     # reales por semilla (enum SF_*)
-NOUT = 14 + 4 * MAXB         # resultados por vuelta (enum O_*)
+NOUT = 19 + 4 * MAXB         # resultados por vuelta (enum O_*)
 MT_N = 624
 ESPERA_GIRO_DEF = 2          # como entrenar_todo._correr: p.pop("espera_giro", 2)
 
@@ -277,6 +277,8 @@ def a_dicts(fila, datos):
                         atascos=atascos, perdidas=perdidas, seguir=seguir, cruces=cruces, rama=rama,
                         n_bif=nb, bif=list(zip(lados, (int(x) for x in o[14:14 + nb]))),
                         llegada=[tuple(int(x) for x in o[14 + MAXB + 3 * k:14 + MAXB + 3 * k + 3]) for k in range(nb)],
+                        **dict(zip(("pasos_man", "rev_man", "n_rev_man", "rev16_man", "atascos_man"),
+                                   (int(x) for x in o[14 + 4 * MAXB:19 + 4 * MAXB]))),
                         n_rev=n_rev, pasos_rev=pasos_rev, rev16=rev16,
                         rev_cm=pasos_rev * C.DT * d["v_at"] * 100))
     return res
@@ -310,7 +312,7 @@ def _cpu_job(args):
 
 
 CAMPOS = ["ok", "avance", "pasos", "frev", "largas", "atascos", "perdidas", "seguir", "cruces", "rama", "n_rev",
-          "pasos_rev", "rev16", "bif", "llegada"]
+          "pasos_rev", "rev16", "bif", "llegada", "pasos_man", "rev_man", "n_rev_man", "rev16_man", "atascos_man"]
 CONFIGS = {   # verificar con la V como antes y con la V real (aviso a 26 cm o sorteado, el carro para al avisar)
     "aviso 15 cm, sin parar (como antes)": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=None, PARAR_AVISO=False),
     "V real: aviso 0,26 m y para": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=0.26, PARAR_AVISO=True),

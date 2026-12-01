@@ -100,8 +100,37 @@ def rama_por_estado(res):
     return frac, nb / max(1, nt)
 
 
+PROF_CORTES = (16, 28)   # profundidad de llegada en puntos de la pista (x 0,005 m): < 8 cm, 8-14 cm, >= 14 cm
+
+
+def rama_por_profundidad(res):
+    """Aciertos por lado y por profundidad de llegada a la V (cuánto pasó la división al avisar)."""
+    c = {}
+    for r in res:
+        for (p_, t), lleg in zip(r["bif"], r.get("llegada", [])):
+            if lleg[0] < 0:
+                continue
+            z = 0 if lleg[2] < PROF_CORTES[0] else (1 if lleg[2] < PROF_CORTES[1] else 2)
+            n = c.setdefault((z, p_), [0, 0]); n[0] += t == p_; n[1] += 1
+    return {k: v[0] / v[1] for k, v in c.items() if v[1] >= 5}
+
+
+def dentro_fuera(res):
+    """Métricas FUERA de la maniobra de la V (la conducción normal) y DENTRO (sim_realista: *_man)."""
+    n = len(res)
+    nrev_f = sum(r["n_rev"] - r["n_rev_man"] for r in res)
+    return dict(atascos_fuera=sum(r["atascos"] - r["atascos_man"] for r in res) / n,
+                rev16_fuera=sum(r["rev16"] - r["rev16_man"] for r in res) / max(1, nrev_f),
+                atascos_dentro=sum(r["atascos_man"] for r in res) / n,
+                rev_dentro=sum(r["rev_man"] for r in res) / n,
+                pasos_dentro=sum(r["pasos_man"] for r in res) / n)
+
+
 def resumir(res):
     out = S.resumen(res)
+    out.update(dentro_fuera(res))
+    for (z, p_), v in rama_por_profundidad(res).items():
+        out[f"{'izq' if p_ == 1 else 'der'}_prof{z}"] = v
     out["rama_izq"], out["rama_der"] = rama_lados(res)
     frac, fb = rama_por_estado(res)
     for e in ("A", "B"):
@@ -113,6 +142,21 @@ def resumir(res):
 def puntaje(res, pesos=None):
     p = dict(PESOS, **(pesos or {}))
     n = len(res)
+    if p.get("modo") == "min_profundidad":
+        # (pedido de la usuaria: comportamientos EXCLUSIVOS de la V, sin conductas perjudiciales) la peor de izq/der en
+        # cada profundidad de llegada; castigo si completa menos que el ACTUAL o izq < 98 %; y barandas: FUERA de la
+        # maniobra (conducción normal) ni más atascos ni más reversas largas; DENTRO ni más reversa ni más atascos.
+        izq, der = rama_lados(res)
+        comp = sum(r["ok"] for r in res) / n
+        peor = min([izq, der] + list(rama_por_profundidad(res).values()))
+        s = peor - 3 * max(0.0, p["base"] - 0.005 - comp) - 3 * max(0.0, 0.98 - izq)
+        if "base_df" in p:
+            df, b = dentro_fuera(res), p["base_df"]
+            s -= 2.0 * max(0.0, df["atascos_fuera"] - 1.02 * b["atascos_fuera"])
+            s -= 10.0 * max(0.0, df["rev16_fuera"] - b["rev16_fuera"] - 0.0005)
+            s -= 1.0 * max(0.0, df["atascos_dentro"] - 1.05 * b["atascos_dentro"] - 0.005)
+            s -= 0.01 * max(0.0, df["rev_dentro"] - 1.05 * b["rev_dentro"])
+        return s
     if p.get("modo") == "min_estado":
         # (TAREA_DESKTOP 16:10) la peor de las 4: izquierda/derecha llegando en el hueco (A) o sobre la cinta (B), con los
         # mismos castigos que min_rama (completa menos que el ACTUAL, izquierda total < 98 %)
@@ -195,6 +239,13 @@ def _pc(x):
     return "-" if x is None else f"{x:.0%}"
 
 
+def linea_df(r):
+    return (f"| {r.get('nombre', '')} | " + " | ".join(
+        f"{_pc(r.get(f'izq_prof{z}'))} / {_pc(r.get(f'der_prof{z}'))}" for z in (0, 1, 2)) +
+        f" | {r.get('atascos_fuera', 0):.3f} | {r.get('rev16_fuera', 0):.2%} | {r.get('atascos_dentro', 0):.3f} | "
+        f"{r.get('rev_dentro', 0):.1f} | {r.get('pasos_dentro', 0):.1f} |")
+
+
 def linea(r):
     return (f"| {r.get('nombre', '')} | {r['puntaje']} | {r['completa']:.1%} | {r['pasos']:.0f} | {r['reversa']:.0%} | "
             f"{r['rev_media']:.1f} | {r['rev_tope']:.1%} | {r['rev_cm_vuelta']:.0f} | {r['atascos']:.2f} | "
@@ -224,6 +275,8 @@ def main():
     ap.add_argument("--puntaje-min-rama", action="store_true",
                     help="puntaje = min(izq, der) con castigo si completa menos que el ACTUAL o izq < 98 %%")
     ap.add_argument("--vueltas1", type=int, default=None, help="vueltas por candidato en la fase 1 (50)")
+    ap.add_argument("--puntaje-min-profundidad", action="store_true",
+                    help="puntaje = la peor de izq/der por profundidad de llegada, con barandas DENTRO/FUERA de la V")
     ap.add_argument("--barandas", action="store_true",
                     help="castigar si hay más atascos o más reversas de 16+ pasos que el ACTUAL (en las mismas vueltas)")
     ap.add_argument("--puntaje-min-estado", action="store_true",
@@ -247,6 +300,9 @@ def main():
         fijos.update(bif_acercar_cm=0, bif_volver=0)
     if a.puntaje_min_rama:
         pesos["modo"] = "min_rama"
+    if a.puntaje_min_profundidad:
+        pesos["modo"] = "min_profundidad"
+        a.puntaje_min_rama = True
     if a.puntaje_min_estado:
         pesos["modo"] = "min_estado"
         a.puntaje_min_rama = True             # usa la misma base (completa del ACTUAL)
@@ -278,8 +334,12 @@ def main():
              "actual + ciclo 10 + pulsos <0,6": dict(actual, ciclo_seguir=10, pulso_e=0.6)}
     for ruta in a.partir:
         r0 = json.load(open(ruta, encoding="utf-8"))["validacion"][0]["params"]
-        # sus bif_* se entrenaron con la V vieja (v2, aviso a 15 cm): no se usan (TAREA_DESKTOP §6)
-        r0 = {k: v for k, v in r0.items() if not k.startswith("bif_")}
+        if a.solo_v:
+            # solo la V: el conductor es el ACTUAL y del ganador se toma SOLO su maniobra de la V (bif_*)
+            r0 = dict(actual, **{k: v for k, v in r0.items() if k.startswith("bif_")})
+        else:
+            # sus bif_* se entrenaron con la V vieja (v2, aviso a 15 cm): no se usan (TAREA_DESKTOP §6)
+            r0 = {k: v for k, v in r0.items() if not k.startswith("bif_")}
         manos["ganador " + os.path.basename(os.path.dirname(os.path.abspath(ruta)))] = r0
 
     def ajustar(c):
@@ -294,7 +354,7 @@ def main():
         c.update(fijos)
         return c
     if a.solo_v:                                        # conductor fijo: solo el ACTUAL (con la V v3 de base)
-        manos = {"ACTUAL": manos["ACTUAL"]}
+        manos = {n: c for n, c in manos.items() if n == "ACTUAL" or n.startswith("ganador ")}
     manos = {n: ajustar(c) for n, c in manos.items()}
     base = int(rng.random() * 1e6) * 10
     A = list(range(base, base + P1)); B = list(range(base + 100000, base + 100000 + P2))
@@ -323,8 +383,11 @@ def main():
                 r = pool.map(evaluar, [(manos["ACTUAL"], sems[i::m], duro, None, cfg, verde) for i in range(m)],
                              chunksize=1)
                 r = {k: sum(x[k] * len(sems[i::m]) for i, x in enumerate(r)) / len(sems)
-                     for k in ("completa", "atascos", "rev_tope")}   # (rev_tope: promedio aproximado por vueltas)
+                     for k in ("completa", "atascos", "rev_tope", "atascos_fuera", "rev16_fuera", "atascos_dentro",
+                               "rev_dentro")}   # (las tasas: promedio aproximado por vueltas)
             pesos["base"] = r["completa"]
+            if "atascos_fuera" in r:
+                pesos["base_df"] = {k: r[k] for k in ("atascos_fuera", "rev16_fuera", "atascos_dentro", "rev_dentro")}
             if "atascos" in r and a.barandas:
                 pesos["base_atascos"] = r["atascos"]; pesos["base_rev16"] = r["rev_tope"]
 
@@ -393,6 +456,10 @@ def main():
            f"Validación en {PV} vueltas nuevas (simulador normal) y {PV // 2} en el duro.", "",
            f"Variante: {a.nombre or '-'}. Configuración: `{json.dumps(config, ensure_ascii=False)}`", "",
            "## Simulador normal", ""] + enc + [linea(r) for r in rv] + \
+          ["", "## Simulador normal: rama por profundidad de llegada y conducción DENTRO / FUERA de la maniobra de la V", "",
+           "| Conductor | Izq/der < 8 cm | Izq/der 8-14 cm | Izq/der >= 14 cm | Atascos fuera | Rev 16+ fuera | "
+           "Atascos dentro | Pasos atrás dentro | Pasos dentro |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"] + [linea_df(r) for r in rv] + \
           ["", "## Simulador duro (más golpes, reflejos, vibración y pegues)", ""] + enc + \
           [linea(dict(r["duro"], nombre=r["nombre"])) for r in rv] + \
           ["", f"## Con verde (procesador, {nv} vueltas: retroceder 3 s en un momento al azar)", ""] + enc + \

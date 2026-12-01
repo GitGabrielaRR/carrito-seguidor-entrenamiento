@@ -4,6 +4,30 @@
 
 ---
 
+## EN PROGRESO (01/12/2026 ~16:50): entrenamiento I, la V "exclusiva" (~5 min). La Pi sigue en v10: se puede probar
+
+**Para las pruebas físicas de ahora:** la Pi queda con la **v10** (nada que subir de este commit; `PARAMETROS` no
+cambió). Lo más útil para el desktop es saber, en cada V pidiendo la DERECHA, **a cuántos cm de la división quedaron los
+sensores de cinta al contar el amarillo** y si estaban sobre la cinta o en el hueco: el simulador dice que la v10 acierta
+la derecha 96 % si llega a 3-9 cm, 79 % a 15 cm y 34 % a 18 cm.
+
+**Qué corre** (`resultados_desktop/<fecha>_I_V_exclusiva/` cuando termine): solo la V (conductor D2 congelado), aviso
+2-18 cm después de la división, parte de la v10, G y H. Puntaje = la peor rama (izq/der) en cada profundidad de llegada
+(< 8 cm, 8-14 cm, ≥ 14 cm), castigo si completa menos que la v10 o izq < 98 %, y **barandas**: FUERA de la maniobra
+(conducción normal) ni más atascos ni más reversas de 16+ pasos que la v10; DENTRO de la maniobra ni más pasos atrás
+ni más atascos. Así lo aprendido es exclusivo de la V y no fomenta conductas perjudiciales (pedido de la usuaria).
+
+**Código nuevo en este commit** (sin cambio de conducta: solo mide):
+- `sim_realista.correr` devuelve `pasos_man`, `rev_man`, `n_rev_man`, `rev16_man`, `atascos_man`: lo que pasa DENTRO
+  de la maniobra de la V (desde el aviso hasta que termina). GPU igual; `--verificar` 34.560/34.560 idénticas.
+- `entrenar_todo.py`: `--puntaje-min-profundidad`, RESUMEN con izq/der por profundidad y atascos/reversas dentro/fuera;
+  con `--solo-v`, `--partir` toma la maniobra (bif_*) del ganador y el conductor del ACTUAL.
+- Medición con lo nuevo (20.000 vueltas, aviso medido 3-9 cm): las reversas de 16+ pasos de más de G y H están TODAS
+  DENTRO de la maniobra (fuera: 0,15 % en los tres). G deja más atascos FUERA (1,22 → 1,35: deja mal parado al carro);
+  H, menos (1,22 → 1,16).
+
+---
+
 ## 01/12/2026 ~16:35: la derecha según el estado de llegada (TAREA 16:10). Entrenamientos G y H. NO cambia la Pi
 
 **Resumen: la v10 se queda en la Pi.** Encontré por qué falló la V #1 de la corrida #10 (llegada PROFUNDA) y dos
