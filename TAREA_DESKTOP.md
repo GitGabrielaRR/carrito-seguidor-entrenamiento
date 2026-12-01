@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~19:20 (v15)**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~19:50 (v15 en la pista)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,46 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PRIORIDAD AHORA (01/12 ~19:50, v15 en la pista): entrenar con los casos REALES de la corrida #23 (premiar lo bueno, castigar lo malo)
+
+Registro: `registros_pi/20261201_172212_corrida023_predictivo.csv` (v15: D2 + V forzada K + verde `"camino"`). El resumen
+quedó vacío (la Pi se apagó al final). La usuaria calificó cada caso; la laptop los midió:
+
+| Caso | t (s) | Calificación de la usuaria | Lo que pasó (medido) |
+| --- | --- | --- | --- |
+| Verde 1 | 46,26 | **PERFECTA, el caso ideal** | 57 pasos de reversa seguidos (2,85 s; el máximo es 58); llegó perdido; retoma la cinta 0,6 s después, pero sigue un rato de ida y vuelta (D·A·D·A) |
+| Verde 2 | 264,37 | "no sé si fue satisfactoria" | 56 pasos seguidos (2,80 s); llegó perdido; igual ida y vuelta después |
+| V derecha 1 | 149,83 | **FALLÓ completamente** (se fue a la izquierda) | |
+| V derecha 2 | 377,81 | **MUY BIEN** | |
+
+**Las dos V llegaron casi igual** (amarillo contado con el carro perdido, ~7-9 cm después de la división) y **la maniobra K
+hizo lo mismo en las dos** (A = atrás, D = adelante, i/d/c = giro, L/R/LR = sensor que ve la cinta, - = ninguno):
+
+- V1 (falló): `Ac- x4, Ai- x7, AiR x5, .LR .LR, DdLR DdL DdL DdLR DdLR DdLR DdR x4 DdLR, Dd- x5, .- .-, Ai- x18` → termina (2,7 s)
+  → el conductor normal: `.LR .LR DiLR` (cinta bajo LOS DOS sensores, gira a la IZQUIERDA) → `Ai- ...` → se va por la izquierda.
+- V2 (bien): `AcLR x5, AcR x4, Ac- x3, Ai- x2, AiR x7, .LR .LR, DdLR DdL x3 DdLR x3 DdR x3 DdLR, Dd- x5, .- .-, Ai- x18` →
+  termina (2,9 s) → el conductor normal: `.R .R DdR DiLR DcLR DdR` (cinta bajo el sensor DERECHO) → sigue por la derecha.
+
+**Diagnóstico:** la maniobra termina (`ventana`) **justo después de 18 pasos de reversa con la cinta perdida**, cerca de la
+división; el resultado lo decide el conductor normal según qué sensor vea la cinta en ese instante (50/50). La parte
+forzada a la derecha (~13 pasos `Dd` viendo la cinta) estaba bien en los dos casos.
+
+**Entrenamiento (lo que pide la usuaria: premiar lo positivo y castigar lo negativo):**
+1. Agrega al simulador estos casos como **escenarios de prueba**: llegada al amarillo perdido, retrocediendo/quieto, a 7-9 cm
+   de la división, con la entrada de la esquina de 45°. Comprueba que la K reproduce el 50/50 de la pista.
+2. **Premiar:** rama pedida (sobre todo la derecha); que la maniobra termine **avanzando por la rama pedida con la cinta
+   vista** (p. ej. ≥ N pasos `Dd` siguiendo el borde derecho); en el verde, 3 s seguidos (≥ 55 pasos) **y** retomar la cinta
+   hacia adelante sin ida y vuelta.
+3. **Castigar:** que la maniobra termine con la cinta perdida o retrocediendo; volver a la división/tronco al final de la
+   maniobra; que el conductor normal gire hacia la otra rama en los primeros pasos tras la maniobra; ida y vuelta (A/D)
+   después del verde; todo lo que suba atascos o reversas 16+ fuera de la V/verde (barandas).
+4. Cambios de maniobra a probar: `ventana_ad` (contar solo los pasos ADELANTE en la rama) o terminar solo después de K pasos
+   siguiendo el borde pedido; que la búsqueda del borde, si pierde la cinta, vuelva ADELANTE hacia la rama pedida en vez de
+   18 pasos atrás; al terminar, `forzar_lado` hacia la rama pedida (ya lo hace con `comprometido`) y que el conductor no
+   pueda girar hacia la otra rama durante unos pasos.
+5. Verde: lo de "buscar hacia ADELANTE después del verde" (tarea v15) entra en este mismo entrenamiento.
+6. Lo de siempre: `git pull`, TODO OK, fila en `VERSIONES.md`, validar en el procesador y "PARA LA PI" con la tabla.
 
 ## PRIORIDAD AHORA (01/12 ~19:20, v15): después del verde, buscar la cinta HACIA ADELANTE
 
