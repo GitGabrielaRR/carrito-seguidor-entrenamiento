@@ -54,8 +54,20 @@ Dentro / fuera de la V: atascos dentro 0,092 → 0,057, pasos atrás dentro 28,1
 0,26 → 0,24 %). **Qué empeora:** completa en el duro −0,7 a −0,9 puntos; sin torcer −0,3. **Meta (derecha ≥ 95 %, izquierda
 ≥ 98 % llegando torcido) no alcanzada** (91 / 96 %), pero la derecha llegando torcida sube de 82 a 91 %.
 
-**Recomendación:** probar `PARAMETROS_K` en la pista pidiendo la derecha (`PARAMETROS = dict(PARAMETROS_K)` en
-`bifurcacion_decidida.py`). **Falta** `validar_candidato.py` en el procesador (lo corro ahora y lo agrego). Decide la laptop.
+**`validar_candidato.py`** (procesador, V medida, SIN torcer; `validar_candidato.txt` en la carpeta del K):
+
+| | Completa | Pasos | Rev 16+ | cm atrás/vuelta | Atascos | Cruces/100 | Rama izq | **Rama der** |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Normal: v10 → K | 91,2 → 90,9 % | 1849 → 1853 | 1,8 → 2,2 % ❌ | 622 → 622 | 5,78 → 5,77 | 1,4 → 1,4 | 95 → 96 % | **92 → 96 %** |
+| Con verde | 89,8 → 89,1 % | 1944 → 1949 | 3,6 → 3,9 % ❌ | 671 → 671 | 6,93 → 6,93 | 1,6 → 1,6 | 94 → 96 % | **90 → 94 %** |
+| Duro | 90,7 → 89,3 % ❌ | 1909 → 1907 | 1,7 → 2,0 % ❌ | 631 → 631 | 6,38 → 6,35 | 4,1 → 4,1 | 92 → 94 % | **87 → 90 %** |
+
+Confirma la GPU. **Empeora:** completa −0,3 a −1,4 puntos y reversas 16+ +0,3 a +0,4 (las reversas de la maniobra en la
+derecha son más largas: `reversa_der` 12). Atascos, zigzag y cm atrás iguales.
+
+**Recomendación:** probar `PARAMETROS_K` en la pista pidiendo la DERECHA (`PARAMETROS = dict(PARAMETROS_K)` en
+`bifurcacion_decidida.py`): es justo el caso que falla en la pista (llegar torcido) y ahí la derecha sube de 71-82 % a
+91-92 % en el simulador. Decide la laptop.
 
 ### 4. Verde (TAREA v13, punto 2): en curso (otra sesión del desktop). No está en este commit.
 

@@ -1,0 +1,10 @@
+﻿V del candidato (bif_): {'buscar_atras': 33, 'reversa': 3, 'giro_reversa': 1, 'avance_min': 2, 'avance': 16, 'cortar': 0, 'ventana': 43, 'busca': 5, 'busca_atras': 18, 'umbral': 0.376, 'atras_extra': 0, 'atras_extra_der': 8, 'comprometido': 1, 'memoria': 1, 'buscar_atras_der': 4, 'reversa_der': 12, 'avance_der': 11, 'atras_tronco': 4, 'atras_tronco_der': 11, 'atras_tronco_dos': 1, 'reversa_max_cm': 20, 'ventana_ad': 0, 'acercar_cm': 0, 'volver': 0}
+normal    ACTUAL                          completa 91.2% pasos 1849 rev 37% 16+ 1.8% cm/v 622 atascos 5.78 cruces 1.4 izq 95% der 92%
+normal    CANDIDATO (como se entrenó)     completa 90.9% pasos 1853 rev 37% 16+ 2.2% cm/v 622 atascos 5.77 cruces 1.4 izq 96% der 96%
+normal    CANDIDATO con inercia 0 (como en la Pi) completa 90.9% pasos 1853 rev 37% 16+ 2.2% cm/v 622 atascos 5.77 cruces 1.4 izq 96% der 96%
+con verde ACTUAL                          completa 89.8% pasos 1944 rev 38% 16+ 3.6% cm/v 671 atascos 6.93 cruces 1.6 izq 94% der 90%
+con verde CANDIDATO (como se entrenó)     completa 89.1% pasos 1949 rev 38% 16+ 3.9% cm/v 671 atascos 6.93 cruces 1.6 izq 96% der 94%
+con verde CANDIDATO con inercia 0 (como en la Pi) completa 89.1% pasos 1949 rev 38% 16+ 3.9% cm/v 671 atascos 6.93 cruces 1.6 izq 96% der 94%
+duro      ACTUAL                          completa 90.7% pasos 1909 rev 37% 16+ 1.7% cm/v 631 atascos 6.38 cruces 4.1 izq 92% der 87%
+duro      CANDIDATO (como se entrenó)     completa 89.3% pasos 1907 rev 37% 16+ 2.0% cm/v 631 atascos 6.35 cruces 4.1 izq 94% der 90%
+duro      CANDIDATO con inercia 0 (como en la Pi) completa 89.3% pasos 1907 rev 37% 16+ 2.0% cm/v 631 atascos 6.35 cruces 4.1 izq 94% der 90%
