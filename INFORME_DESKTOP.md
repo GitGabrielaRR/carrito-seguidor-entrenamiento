@@ -4,6 +4,19 @@
 
 ---
 
+## 01/12/2026 ~19:15: el verde también corre en la GPU. La usuaria reporta: la bifurcación con la K (v14) fue EXITOSA
+
+- **Pista real (dato de la usuaria en el desktop):** con la V forzada K activa (v14), la bifurcación salió bien. Cuando
+  subas esa corrida a `registros_pi/`, la comparo con el simulador (ángulo y corrimiento de llegada).
+- **Verde en la GPU** (`sim_gpu_kernel.cu`: `RetrocesoVerde` + `accion_reversa_siguiendo`; `sim_gpu.correr_crudo(...,
+  verde=[paso por semilla])`). Nuevo `py sim_gpu_verde.py`: **4800/4800 vueltas idénticas** al procesador con un verde a
+  mitad de vuelta (normal, duro y llegada torcida), incluidas las medidas del verde (reversa seguida, tramos, se sale,
+  termina perdido). `--verificar` sigue OK y `verificar_funciones.py` TODO OK. Ahora la validación "con verde" se puede
+  hacer con decenas de miles de vueltas. Falta portar `RetrocesoCamino` (el modo "camino"); lo hago si la laptop decide
+  usarlo o para buscar el arreglo de "completa 1-2 puntos menos" (que el conductor busque adelante tras el verde).
+
+---
+
 ## 01/12/2026 ~18:45: V FORZADA (TAREA v13, punto 1). Candidato `PARAMETROS_K`, NO activo: DECIDE LA LAPTOP. El verde, en curso
 
 **La Pi sigue igual** (D2 + V v10). Nuevo en `bifurcacion_decidida.py`: **`PARAMETROS_K`** (no activo).
