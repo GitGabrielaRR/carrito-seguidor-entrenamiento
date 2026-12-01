@@ -41,9 +41,13 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # En 2000 pistas nuevas: rama pedida 87 % (izquierda 89 %, derecha 85 %) y completa 91 % de las pistas.
 # Seguir el borde (la vieja): 52 % (54 % / 50 %). Se eligió el mejor equilibrio entre acertar y completar
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
-PARAMETROS = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=42,
-                  busca=1, busca_atras=13, memoria=1, umbral=0.351, comprometido=1, atras_recto=0,
-                  acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=8)
+PARAMETROS = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=50,
+                  busca=1, busca_atras=13, memoria=1, umbral=0.331, comprometido=1, atras_recto=0,
+                  acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=7, acercar_der=0)
+# (01/12/2026 ~14:10, laptop, optimizar_v.py: 160 V x 200 vueltas + 1000 nuevas, aviso 20-32 cm y para) umbral 0,351 ->
+#   0,331, ventana 42 -> 50, atras_extra_der 8 -> 7: derecha 56 -> 62 %, izquierda 99,6 %, completa 99,7 %.
+#   Comprometerse antes en la derecha (acercar_der 8-20) EMPEORA (30-48 %): queda apagado.
+# acercar_der: si > 0, distancia de acercamiento cuando la rama pedida es la DERECHA (se compromete antes o después).
 # atras_extra / atras_extra_der (01/12/2026 ~13:30, pista real, corrida #4: pidiendo la DERECHA, la cinta se le escapaba
 #   por la derecha una y otra vez: la rama dobla más cerrado de lo que el carro gira a la derecha. La búsqueda retrocedía
 #   solo hasta volver a verla y avanzaba con el mismo ángulo): al reencontrar la cinta en esa reversa (nariz hacia la
@@ -131,7 +135,7 @@ class ConductorBifurcacionDecidida:
         afuera, adentro = (perc.l, perc.r) if lado > 0 else (perc.r, perc.l)
 
         if self.fase == "acercar":                  # v3) el conductor normal hasta llegar a la V
-            if self.recorrido >= self.acercar_cm / 100:
+            if self.recorrido >= (self.acercar_der if (lado < 0 and self.acercar_der) else self.acercar_cm) / 100:
                 self._cambiar("entrar"); self.n = 0
             else:
                 return self.base(perc)

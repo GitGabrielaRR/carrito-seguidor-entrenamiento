@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~13:40**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~14:10**.
 
 ## 0. Cómo nos comunicamos
 
@@ -35,6 +35,13 @@ conductor normal se va a la izquierda. Además la fase acercar tardó 5 s (mucho
 con la nariz hacia la rama pedida (+`atras_extra_der` si es la derecha) para ganar ángulo; se cumplen aunque deje de ver la
 cinta (`n_extra`, se revisa antes que `perc.is_lost`). Simulador (600 vueltas, V real 0,26 m): der 45 → **63 %**, izq 100 %,
 completa igual (con 4: 53 %, con 12: 52 %).
+
+**Actualización ~14:10 (laptop, `optimizar_v.py`: solo la V, 160 combinaciones x 200 vueltas + las 10 mejores x 1000,
+aviso 20-32 cm y para):** quedó `umbral` 0,331, `ventana` 50, `atras_extra_der` 7 → derecha **62 %** (antes 56 %),
+izquierda 99,6 %, completa 99,7 %. Nuevo parámetro **`acercar_der`** (0 = igual que `acercar_cm`): comprometerse antes
+en la derecha (8-20 cm) empeora (30-48 %). Los ajustes de números llegan a ~60 %: para pasar de ahí hace falta una idea
+de maniobra distinta (p. ej. un giro de 3 puntos deliberado al llegar a la V cuando se pide la derecha, o seguir el
+borde con el punto medio corrido). Prueba ideas así en la GPU (es donde se pueden probar muchas).
 
 **Esto vuelve a romper `sim_gpu.py`** (`BIF_PARAMS` no tiene `atras_extra`/`atras_extra_der`): portarlo al kernel y
 verificar. Después, **entrenar solo la V** (`--solo-v`, conductor fijo = ACTUAL) buscando `atras_extra` 0-10,
