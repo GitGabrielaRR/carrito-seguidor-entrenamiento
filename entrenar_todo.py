@@ -32,24 +32,53 @@ from multiprocessing import Pool
 AQUI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, AQUI)
 
+import config_carro as C  # noqa: E402
 import optimizar_pista_real as O  # noqa: E402
 import sim_realista as S  # noqa: E402
 
-S.FRENO = 0.6
+# La V como en la pista real (TAREA_DESKTOP.md §4): el amarillo se ve con los sensores 0,20-0,32 m antes de la V
+# (sorteado por semilla; en la pista ~0,26) y el carro PARA al verlo (la Pi pregunta la rama).
+SIM = dict(FRENO=0.6, ANTICIPO=(0.20, 0.32), ANTICIPO_V=None, PARAR_AVISO=True)
+_BIF_ANTICIPO_DEF = C.BIF_ANTICIPO
+
+
+def poner_sim(cfg=None):
+    for k, v in (cfg or SIM).items():
+        setattr(S, k, v)
+    C.BIF_ANTICIPO = _BIF_ANTICIPO_DEF       # sim_realista.correr lo cambia y no lo devuelve
+
+
+poner_sim()
 ESPACIO = dict(O.ESPACIO, lado_ultimo=("real", 0.0, 0.3), espera_giro=("ent", 1, 3), ciclo_seguir=("ent", 3, 16),
-               max_reversa=("ent", 10, 20))
-# maniobra de la V (bifurcacion_decidida.PARAMETROS) que se busca con --entrenar-v; en los candidatos van con el
-# prefijo "bif_" (volver queda en 0: no está en el kernel de la GPU)
-ESPACIO_V = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_reversa=("ent", 0, 1),
-                 avance_min=("ent", 0, 5), avance=("ent", 5, 25), cortar=("ent", 0, 1), ventana=("ent", 20, 60),
-                 busca=("ent", 0, 8), busca_atras=("ent", 0, 25), memoria=("ent", 0, 1), umbral=("real", 0.25, 0.6),
-                 comprometido=("ent", 0, 1), atras_recto=("ent", 0, 3))
+               max_reversa=("ent", 10, 15))      # tope 15: pedido ("tiene que haber un límite en esa reversa")
+ESPACIO.pop("inercia")
+FIJOS = dict(inercia=0)   # en la Pi, pi_conducir crea el conductor con inercia=0 (ESPERA_GIRO > 0): no se entrena
+# maniobra de la V v3 (bifurcacion_decidida.PARAMETROS) que se busca con --entrenar-v; en los candidatos van con el
+# prefijo "bif_". volver queda en 0 (con 1 la derecha cae a 1-8 %); los de la v2 (buscar_atras, reversa, avance...)
+# no se usan con acercar_cm > 0.
+ESPACIO_V = dict(acercar_cm=("ent", 15, 40), entrar=("ent", 0, 10), entrar_der=("ent", 0, 12),
+                 comprometido=("ent", 0, 1), ventana=("ent", 25, 70), busca=("ent", 0, 6), busca_atras=("ent", 0, 15),
+                 umbral=("real", 0.25, 0.5), memoria=("ent", 0, 1))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
-#   (hasta 10 por vuelta), rama = premio por fracción de bifurcaciones por la rama pedida
+#   (hasta 10 por vuelta), rama = premio por acertar la rama: 0,7 x fracción izquierda + 0,3 x fracción derecha
 PESOS = dict(cruces=1.0, rev16=0.0, rama=0.0)
 DURO = dict(S.REAL, vibra=(0.45, 0.70), golpe=(0.3, 0.9), golpe_grande=(0.01, 0.05), patina=(0.70, 0.95),
             brillo_min=(0.45, 0.9), pega=(0.1, 0.35), calib=(0.65, 1.15), friccion=(0.05, 0.15))
+N_VERDE = 600              # vueltas por finalista "con verde" (en el procesador: el verde no está en la GPU)
+
+
+def rama_lados(res):
+    """Fracción de bifurcaciones por la rama pedida, izquierda y derecha (las que no llegó cuentan como falla)."""
+    izq = [t for r in res for p_, t in r["bif"] if p_ == 1]
+    der = [t for r in res for p_, t in r["bif"] if p_ == -1]
+    return sum(t == 1 for t in izq) / max(1, len(izq)), sum(t == -1 for t in der) / max(1, len(der))
+
+
+def resumir(res):
+    out = S.resumen(res)
+    out["rama_izq"], out["rama_der"] = rama_lados(res)
+    return out
 
 
 def puntaje(res, pesos=None):
@@ -58,27 +87,36 @@ def puntaje(res, pesos=None):
     s = S.puntaje(res)
     s -= (p["cruces"] - 1.0) * sum(r["cruces"] / max(1, r["seguir"]) for r in res) / n
     s -= p["rev16"] * sum(min(r["rev16"], 10) for r in res) / n
-    s += p["rama"] * sum(r["rama"] / max(1, r["n_bif"]) for r in res) / n
+    if p["rama"]:
+        izq, der = rama_lados(res)
+        s += p["rama"] * (0.7 * izq + 0.3 * der)
     return s
 
 
 def _correr(args):
     import sim_gpu
-    params, semilla, duro = args
+    params, semilla, duro, cfg, verde = args
+    poner_sim(cfg)
     p, eg, bif = sim_gpu.separar(params)
-    S.FRENO = 0.6
     S.BIF_PARAMS = bif
+    v = None
+    if verde:                                   # como validar_candidato.py: un verde en un momento al azar
+        import pi_conducir as P
+        v = (random.Random(semilla).randint(100, 700), P.RetrocesoVerde)
     try:
-        return S.correr(p, semilla, rangos=DURO if duro else S.REAL, espera_giro=eg)
+        return S.correr(p, semilla, rangos=DURO if duro else S.REAL, espera_giro=eg, verde=v)
     finally:
         S.BIF_PARAMS = {}
 
 
 def evaluar(args):
+    """(params, semillas, duro[, pesos[, cfg[, verde]]]) -> resumen + puntaje (en el procesador)."""
     params, semillas, duro = args[:3]
     pesos = args[3] if len(args) > 3 else None
-    res = [_correr((params, s, duro)) for s in semillas]
-    out = S.resumen(res); out["puntaje"] = round(puntaje(res, pesos), 4); out["params"] = params
+    cfg = args[4] if len(args) > 4 else None
+    verde = args[5] if len(args) > 5 else False
+    res = [_correr((params, s, duro, cfg, verde)) for s in semillas]
+    out = resumir(res); out["puntaje"] = round(puntaje(res, pesos), 4); out["params"] = params
     return out
 
 
@@ -103,7 +141,8 @@ def vecino(base, rng, fuerza):
 
 def linea(r):
     return (f"| {r.get('nombre', '')} | {r['puntaje']} | {r['completa']:.1%} | {r['pasos']:.0f} | {r['reversa']:.0%} | "
-            f"{r['rev_media']:.1f} | {r['rev_tope']:.1%} | {r['atascos']:.2f} | {r['cruces_100']:.1f} | {r['rama']:.0%} |")
+            f"{r['rev_media']:.1f} | {r['rev_tope']:.1%} | {r['rev_cm_vuelta']:.0f} | {r['atascos']:.2f} | "
+            f"{r['cruces_100']:.1f} | {r.get('rama_izq', 0):.0%} | {r.get('rama_der', 0):.0%} |")
 
 
 def main():
@@ -113,21 +152,32 @@ def main():
     ap.add_argument("--hilos", type=int, default=os.cpu_count())
     ap.add_argument("--cpu", action="store_true", help="no usar la tarjeta gráfica aunque esté (modo de antes)")
     ap.add_argument("--nombre", default="", help="se agrega al nombre de la carpeta de resultados")
-    ap.add_argument("--tope-reversa", type=int, default=None, help="max_reversa no puede pasar de esto")
+    ap.add_argument("--tope-reversa", type=int, default=15, help="max_reversa no puede pasar de esto (15)")
+    ap.add_argument("--anticipo", type=float, nargs=2, default=list(SIM["ANTICIPO"]),
+                    help="dónde avisa la V, m (sorteado por semilla); en la pista real ~0,26")
+    ap.add_argument("--no-parar", action="store_true", help="el carro NO para al ver el amarillo (como antes)")
     ap.add_argument("--entrenar-v", action="store_true", help="buscar también la maniobra de la V (bif_*)")
     ap.add_argument("--castigo-cruces", type=float, default=PESOS["cruces"])
     ap.add_argument("--castigo-rev16", type=float, default=PESOS["rev16"])
     ap.add_argument("--premio-rama", type=float, default=PESOS["rama"])
     ap.add_argument("--partir", nargs="*", default=[], help="resultados.json de entrenamientos anteriores: su "
                     "ganador entra como punto de partida")
+    ap.add_argument("--fijar", nargs="*", default=[], help="parámetros fijos, no se buscan: p. ej. bif_comprometido=1")
     a = ap.parse_args()
+    fijos = dict(FIJOS)
+    for x in a.fijar:
+        k, v = x.split("=", 1)
+        fijos[k] = float(v) if "." in v else int(v)
     import bifurcacion_decidida as BD
     pesos = dict(cruces=a.castigo_cruces, rev16=a.castigo_rev16, rama=a.premio_rama)
-    if a.tope_reversa is not None:
-        ESPACIO["max_reversa"] = ("ent", ESPACIO["max_reversa"][1], a.tope_reversa)
+    ESPACIO["max_reversa"] = ("ent", ESPACIO["max_reversa"][1], a.tope_reversa)
+    cfg = dict(SIM, ANTICIPO=tuple(a.anticipo), PARAR_AVISO=not a.no_parar)
+    poner_sim(cfg)
     if a.entrenar_v:
         for k, v in ESPACIO_V.items():
             ESPACIO["bif_" + k] = v
+    for k in fijos:
+        ESPACIO.pop(k, None)
     import sim_gpu
     gpu = not a.cpu and sim_gpu.disponible()
     k = 0.02 if a.rapido else a.horas / 2.5
@@ -148,7 +198,9 @@ def main():
              "actual + ciclo 10 + pulsos <0,6": dict(actual, ciclo_seguir=10, pulso_e=0.6)}
     for ruta in a.partir:
         r0 = json.load(open(ruta, encoding="utf-8"))["validacion"][0]["params"]
-        manos["ganador " + os.path.basename(os.path.dirname(os.path.abspath(ruta)))] = dict(r0)
+        # sus bif_* se entrenaron con la V vieja (v2, aviso a 15 cm): no se usan (TAREA_DESKTOP §6)
+        r0 = {k: v for k, v in r0.items() if not k.startswith("bif_")}
+        manos["ganador " + os.path.basename(os.path.dirname(os.path.abspath(ruta)))] = r0
 
     def ajustar(c):
         """Dentro del espacio de búsqueda (tope de la reversa) y con la V actual si no la trae."""
@@ -159,6 +211,7 @@ def main():
         for k, (t, lo, hi) in ESPACIO.items():
             if k in c:
                 c[k] = min(hi, max(lo, c[k]))
+        c.update(fijos)
         return c
     manos = {n: ajustar(c) for n, c in manos.items()}
     base = int(rng.random() * 1e6) * 10
@@ -170,28 +223,30 @@ def main():
         json.dump(datos, open(os.path.join(carpeta, nombre), "w"), indent=1)
 
     motor = "GPU (sim_gpu.py)" if gpu else f"{a.hilos} hilos"
-    config = dict(pesos=pesos, tope_reversa=a.tope_reversa, entrenar_v=a.entrenar_v, partir=a.partir)
+    config = dict(pesos=pesos, tope_reversa=a.tope_reversa, entrenar_v=a.entrenar_v, partir=a.partir, fijos=fijos,
+                  sim=cfg)
     print(f"{motor}. {a.nombre} {config}", flush=True)
     print(f"Fase 1: {N1} candidatos x {P1} vueltas", flush=True)
     pfn = lambda res: puntaje(res, pesos)  # noqa: E731
     with Pool(a.hilos) as pool:
         def ev(cs, sems, duro):
             if gpu:
-                return sim_gpu.evaluar(cs, sems, DURO if duro else S.REAL, pool, puntaje=pfn)
-            return pool.map(evaluar, [(c, sems, duro, pesos) for c in cs], chunksize=1)
+                return sim_gpu.evaluar(cs, sems, DURO if duro else S.REAL, pool, puntaje=pfn, resumir=resumir)
+            return pool.map(evaluar, [(c, sems, duro, pesos, cfg) for c in cs], chunksize=1)
 
         cands = list(manos.values()) + [vecino(rng.choice(list(manos.values())), rng, 0.15) for _ in range(N1 // 3)] \
-            + [sortear(rng) for _ in range(N1 - N1 // 3)]
+            + [dict(sortear(rng), **fijos) for _ in range(N1 - N1 // 3)]
         r1 = []
         if gpu:
             paso = max(1, len(cands) // 20)
             for i in range(0, len(cands), paso):
-                r1 += sim_gpu.evaluar(cands[i:i + paso], A, S.REAL, pool, puntaje=pfn)
+                r1 += sim_gpu.evaluar(cands[i:i + paso], A, S.REAL, pool, puntaje=pfn, resumir=resumir)
                 m = max(r1, key=lambda x: x["puntaje"])
                 print(f"  {len(r1)}/{len(cands)} mejor {m['puntaje']} completa {m['completa']:.2f} "
                       f"({time.time() - t0:.0f} s)", flush=True)
         else:
-            for i, r in enumerate(pool.imap_unordered(evaluar, [(c, A, False, pesos) for c in cands], chunksize=4), 1):
+            for i, r in enumerate(pool.imap_unordered(evaluar, [(c, A, False, pesos, cfg) for c in cands],
+                                                      chunksize=4), 1):
                 r1.append(r)
                 if i % max(1, N1 // 20) == 0:
                     m = max(r1, key=lambda x: x["puntaje"])
@@ -217,20 +272,30 @@ def main():
         print(f"Validación: {len(fin)} x {PV} vueltas nuevas, normal y dura ({time.time() - t0:.0f} s)", flush=True)
         rv = ev(fin, V, False)
         rd = ev(fin, V[: PV // 2], True)
-    for n, r, d in zip(nombres, rv, rd):
-        r["nombre"] = n; d["nombre"] = n; r["duro"] = {k: v for k, v in d.items() if k != "params"}
+        nv = N_VERDE if not a.rapido else 16
+        print(f"Con verde (procesador): {len(fin)} x {nv} ({time.time() - t0:.0f} s)", flush=True)
+        rg = pool.map(evaluar, [(c, V[:nv], False, pesos, cfg, True) for c in fin], chunksize=1)
+    for n, r, d, g in zip(nombres, rv, rd, rg):
+        r["nombre"] = n; d["nombre"] = n; g["nombre"] = n
+        r["duro"] = {k: v for k, v in d.items() if k != "params"}
+        r["verde"] = {k: v for k, v in g.items() if k != "params"}
     rv.sort(key=lambda x: -(x["puntaje"] + 0.5 * x["duro"]["puntaje"]))
     guardar("resultados.json", dict(validacion=rv, segundos=round(time.time() - t0), hilos=a.hilos, gpu=gpu, config=config,
-                                    tamaños=dict(N1=N1, P1=P1, P2=P2, P3=P3, PV=PV)))
-    enc = ["| Conductor | Puntaje | Completa | Pasos | Reversa | Media rev | Rev 16+ | Atascos | Cruces/100 | Rama |",
-           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+                                    tamaños=dict(N1=N1, P1=P1, P2=P2, P3=P3, PV=PV, verde=nv)))
+    json.dump(rv[0]["params"], open(os.path.join(carpeta, "mejor.json"), "w"), indent=1)
+    enc = ["| Conductor | Puntaje | Completa | Pasos | Reversa | Media rev | Rev 16+ | cm atrás/vuelta | Atascos | "
+           "Cruces/100 | Rama izq | Rama der |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     lin = ["# Entrenamiento en el desktop", "", f"{fecha}, {motor}, {time.time() - t0:.0f} s. "
            f"Validación en {PV} vueltas nuevas (simulador normal) y {PV // 2} en el duro.", "",
            f"Variante: {a.nombre or '-'}. Configuración: `{json.dumps(config, ensure_ascii=False)}`", "",
            "## Simulador normal", ""] + enc + [linea(r) for r in rv] + \
           ["", "## Simulador duro (más golpes, reflejos, vibración y pegues)", ""] + enc + \
           [linea(dict(r["duro"], nombre=r["nombre"])) for r in rv] + \
-          ["", "Mejor (orden: puntaje normal + la mitad del duro):", "", "```", json.dumps(rv[0]["params"], indent=1), "```"]
+          ["", f"## Con verde (procesador, {nv} vueltas: retroceder 3 s en un momento al azar)", ""] + enc + \
+          [linea(dict(r["verde"], nombre=r["nombre"])) for r in rv] + \
+          ["", "Mejor (orden: puntaje normal + la mitad del duro; también en mejor.json):", "", "```",
+           json.dumps(rv[0]["params"], indent=1), "```"]
     open(os.path.join(carpeta, "RESUMEN.md"), "w", encoding="utf-8").write("\n".join(lin))
     print("\n".join(lin))
     print(f"\nListo. Ahora: git add resultados_desktop && git commit -m \"Entrenamiento {fecha}\" && git push")

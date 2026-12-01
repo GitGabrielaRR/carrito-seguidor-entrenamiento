@@ -4,7 +4,7 @@
 > al terminar escribe `INFORME_DESKTOP.md`.
 
 El entrenamiento corre en el procesador (un núcleo por vuelta simulada). Con un i7-13700K (24 hilos) va unas 3 veces
-más rápido que en la laptop (8 hilos). La tarjeta gráfica no se usa.
+más rápido que en la laptop (8 hilos). Con CuPy instalado usa la tarjeta gráfica (ver abajo), ~100 veces más rápido.
 
 ## 1. Preparar (una sola vez)
 
