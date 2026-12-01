@@ -180,13 +180,14 @@ _cache = {}
 def _semillas(semillas, rangos, pool=None):
     clave_r = (tuple(sorted(rangos.items())), S.ANTICIPO, S.ANTICIPO_V)
     faltan = [s for s in semillas if (s, clave_r) not in _cache]
+    if faltan and len(_cache) + len(faltan) > 20000:
+        _cache.clear()                           # vaciar ANTES de cargar (antes se vaciaba después y faltaban)
+        faltan = list(semillas)
     if faltan:
         jobs = [(s, rangos, _config_sim()) for s in faltan]
         res = pool.map(_preparar_job, jobs, chunksize=8) if pool and len(faltan) > 16 else map(_preparar_job, jobs)
         for s, d in zip(faltan, res):
             _cache[(s, clave_r)] = d
-        if len(_cache) > 20000:
-            _cache.clear()
     return [_cache[(s, clave_r)] for s in semillas]
 
 

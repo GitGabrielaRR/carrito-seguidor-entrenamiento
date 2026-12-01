@@ -60,6 +60,14 @@ FIJOS = dict(inercia=0)   # en la Pi, pi_conducir crea el conductor con inercia=
 ESPACIO_V = dict(acercar_cm=("ent", 15, 40), entrar=("ent", 0, 10), entrar_der=("ent", 0, 12),
                  comprometido=("ent", 0, 1), ventana=("ent", 25, 70), busca=("ent", 0, 6), busca_atras=("ent", 0, 15),
                  umbral=("real", 0.25, 0.5), memoria=("ent", 0, 1))
+# maniobra de la V v2 (acercar_cm = 0: con la V MEDIDA los sensores ya están dentro de la V al contar el amarillo),
+# con --v2. Rangos de optimizar_v.py (laptop) + comprometido, memoria y los nuevos por lado (-1 = igual que la izquierda)
+ESPACIO_V2 = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_reversa=("ent", 0, 1),
+                  avance_min=("ent", 0, 6), avance=("ent", 4, 22), cortar=("ent", 0, 1), ventana=("ent", 25, 70),
+                  busca=("ent", 0, 5), busca_atras=("ent", 4, 20), umbral=("real", 0.28, 0.45),
+                  atras_extra=("ent", 0, 8), atras_extra_der=("ent", 0, 14), comprometido=("ent", 0, 1),
+                  memoria=("ent", 0, 1), buscar_atras_der=("ent", -1, 45), reversa_der=("ent", -1, 20),
+                  avance_der=("ent", -1, 22))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
 #   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
@@ -85,6 +93,12 @@ def resumir(res):
 def puntaje(res, pesos=None):
     p = dict(PESOS, **(pesos or {}))
     n = len(res)
+    if p.get("modo") == "min_rama":
+        # (TAREA_DESKTOP, V medida) la PEOR de las dos ramas, castigando si completa menos que el ACTUAL (base, en las
+        # mismas vueltas) o si la izquierda baja de 98 %. Igual que optimizar_v.puntaje (laptop).
+        izq, der = rama_lados(res)
+        comp = sum(r["ok"] for r in res) / n
+        return min(izq, der) - 3 * max(0.0, p["base"] - 0.005 - comp) - 3 * max(0.0, 0.98 - izq)
     s = S.puntaje(res)
     s -= (p["cruces"] - 1.0) * sum(r["cruces"] / max(1, r["seguir"]) for r in res) / n
     s -= p["rev16"] * sum(min(r["rev16"], 10) for r in res) / n
@@ -163,6 +177,10 @@ def main():
     ap.add_argument("--premio-rama", type=float, default=PESOS["rama"])
     ap.add_argument("--peso-izq", type=float, default=PESOS["izq"], help="peso de la rama izquierda en el premio")
     ap.add_argument("--solo-v", action="store_true", help="conductor fijo (el ACTUAL): solo se busca la V (bif_*)")
+    ap.add_argument("--v2", action="store_true", help="buscar la V v2 (acercar_cm = 0) en vez de la v3")
+    ap.add_argument("--puntaje-min-rama", action="store_true",
+                    help="puntaje = min(izq, der) con castigo si completa menos que el ACTUAL o izq < 98 %%")
+    ap.add_argument("--vueltas1", type=int, default=None, help="vueltas por candidato en la fase 1 (50)")
     ap.add_argument("--partir", nargs="*", default=[], help="resultados.json de entrenamientos anteriores: su "
                     "ganador entra como punto de partida")
     ap.add_argument("--fijar", nargs="*", default=[], help="parámetros fijos, no se buscan: p. ej. bif_comprometido=1")
@@ -178,8 +196,12 @@ def main():
     ESPACIO["max_reversa"] = ("ent", ESPACIO["max_reversa"][1], a.tope_reversa)
     cfg = dict(SIM, ANTICIPO=tuple(a.anticipo), PARAR_AVISO=not a.no_parar)
     poner_sim(cfg)
+    if a.v2:
+        fijos.update(bif_acercar_cm=0, bif_volver=0)
+    if a.puntaje_min_rama:
+        pesos["modo"] = "min_rama"
     if a.entrenar_v:
-        for k, v in ESPACIO_V.items():
+        for k, v in (ESPACIO_V2 if a.v2 else ESPACIO_V).items():
             ESPACIO["bif_" + k] = v
     if a.solo_v:
         for k in [k for k in ESPACIO if not k.startswith("bif_")]:
@@ -189,7 +211,7 @@ def main():
     import sim_gpu
     gpu = not a.cpu and sim_gpu.disponible()
     k = 0.02 if a.rapido else a.horas / 2.5
-    N1, P1 = max(40, int(16000 * k)), 50 if not a.rapido else 8
+    N1, P1 = max(40, int(16000 * k)), (a.vueltas1 or 50) if not a.rapido else 8
     K2, N2, P2 = max(4, int(60 * k ** 0.5)), 12, 300 if not a.rapido else 16
     K3, N3, P3 = max(3, int(20 * k ** 0.5)), 20, 300 if not a.rapido else 16
     KF, PV = max(3, int(25 * k ** 0.5)), 3000 if not a.rapido else 40
@@ -214,7 +236,7 @@ def main():
         """Dentro del espacio de búsqueda (tope de la reversa) y con la V actual si no la trae."""
         c = dict(c)
         if a.entrenar_v:
-            for k in ESPACIO_V:
+            for k in (ESPACIO_V2 if a.v2 else ESPACIO_V):
                 c.setdefault("bif_" + k, BD.PARAMETROS[k])
         for k, (t, lo, hi) in ESPACIO.items():
             if k in c:
@@ -240,7 +262,21 @@ def main():
     print(f"Fase 1: {N1} candidatos x {P1} vueltas", flush=True)
     pfn = lambda res: puntaje(res, pesos)  # noqa: E731
     with Pool(a.hilos) as pool:
+        def base_actual(sems, duro, verde=False):
+            """min_rama: completa del ACTUAL en esas mismas vueltas (la base del castigo)."""
+            if not a.puntaje_min_rama:
+                return
+            if gpu and not verde:
+                r = sim_gpu.evaluar([manos["ACTUAL"]], sems, DURO if duro else S.REAL, pool, resumir=resumir)[0]
+            else:
+                m = max(1, min(a.hilos, len(sems)))
+                r = pool.map(evaluar, [(manos["ACTUAL"], sems[i::m], duro, None, cfg, verde) for i in range(m)],
+                             chunksize=1)
+                r = dict(completa=sum(x["completa"] * len(sems[i::m]) for i, x in enumerate(r)) / len(sems))
+            pesos["base"] = r["completa"]
+
         def ev(cs, sems, duro):
+            base_actual(sems, duro)
             if gpu:
                 return sim_gpu.evaluar(cs, sems, DURO if duro else S.REAL, pool, puntaje=pfn, resumir=resumir)
             return pool.map(evaluar, [(c, sems, duro, pesos, cfg) for c in cs], chunksize=1)
@@ -248,6 +284,7 @@ def main():
         cands = list(manos.values()) + [vecino(rng.choice(list(manos.values())), rng, 0.15) for _ in range(N1 // 3)] \
             + [dict(base_sorteo, **sortear(rng), **fijos) for _ in range(N1 - N1 // 3)]
         r1 = []
+        base_actual(A, False)
         if gpu:
             paso = max(1, len(cands) // 20)
             for i in range(0, len(cands), paso):
@@ -285,6 +322,7 @@ def main():
         rd = ev(fin, V[: PV // 2], True)
         nv = N_VERDE if not a.rapido else 16
         print(f"Con verde (procesador): {len(fin)} x {nv} ({time.time() - t0:.0f} s)", flush=True)
+        base_actual(V[:nv], False, verde=True)
         rg = pool.map(evaluar, [(c, V[:nv], False, pesos, cfg, True) for c in fin], chunksize=1)
     for n, r, d, g in zip(nombres, rv, rd, rg):
         r["nombre"] = n; d["nombre"] = n; g["nombre"] = n

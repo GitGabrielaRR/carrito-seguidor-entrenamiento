@@ -4,6 +4,62 @@
 
 ---
 
+## PARA LA PI (01/12/2026 ~15:45): v10, la V para la DERECHA. LISTO PARA SUBIR
+
+Hecho sobre la v9 (`git pull` antes; `verificar_funciones.py` → **TODO OK**; `VERSIONES.md` con la fila v10).
+
+| Archivo | Cambio |
+| --- | --- |
+| `bifurcacion_decidida.py` | `PARAMETROS` (v10): `buscar_atras` 33 → **34**, `ventana` 42 → **43**, `busca_atras` 13 → **17**, `atras_extra_der` 0 → **2**, **`buscar_atras_der` -1 → 2** (nuevo: en la derecha casi no retrocede recto antes de la maniobra), `memoria` 1 → 0 (sin efecto con `comprometido = 1`). Lo demás igual que la v9 (`reversa` 14, `cortar` 1, `umbral` 0,378, `acercar_cm` 0, `comprometido` 1, `volver` 0). La v9 queda en **`PARAMETROS_V9`**. Parámetros nuevos de la clase: `buscar_atras_der`, `reversa_der`, `avance_der` (−1 = como la izquierda). |
+| `conductor_predictivo.py`, `config_carro.py`, `pi_conducir.py`, colores | **Sin cambios** (conductor D2, `BUSQUEDA_PI` 5, `ESPERA_GIRO` 2). |
+
+### Validación (`validar_candidato.py`, procesador; V medida: aviso 3-9 cm después de la división, para; 3000 / 2000 / 1500 vueltas)
+
+Salida completa en `resultados_desktop/20261201_1437_F_V_medida_min_rama/validar_candidato.txt`.
+
+| | Completa | Pasos | Rev 16+ | cm atrás/vuelta | Atascos | Cruces/100 | Rama izq | **Rama der** |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Normal: v9 → **v10** | 98,9 → **99,1 %** | 1172 → 1174 | 2,3 → 2,2 % | 374 → 374 | 1,29 → 1,26 | 5,6 → 5,6 | 98 → **99 %** | 92 → **96 %** |
+| Con verde: v9 → **v10** | 98,8 → 98,4 % ❌ | 1278 → 1281 | 4,9 → 4,7 % | 431 → 433 | 2,35 → 2,38 | 6,4 → 6,4 | 97 → **98 %** | 91 → **95 %** |
+| Duro: v9 → **v10** | 97,0 → **97,2 %** | 1349 → 1350 | 2,0 → 2,0 % | 449 → 449 | 2,23 → 2,25 | 6,7 → 6,6 | 96 → **97 %** | 86 → **88 %** |
+
+En la GPU con 20.000 vueltas (normal) y 10.000 (duro), mismas vueltas: normal completa 98,84 → 99,03 %, izq 98,39 →
+98,43 %, **der 92,65 → 96,53 %**; duro completa 96,90 → 97,45 %, izq 96,56 → 96,60 %, **der 85,81 → 90,78 %**.
+
+**Qué empeora:** con verde, completa 98,8 → 98,4 % (−0,4 %: ~8 de 2000 vueltas, cerca del ruido) y atascos 2,35 → 2,38.
+Nada más. **Meta de la tarea:** derecha ≥ 95 % ✅ (normal 96, con verde 95; en el duro 88-91 %), izquierda ≥ 98 % ✅
+(normal 99, con verde 98; duro 97), completa ≥ el ACTUAL ✅ normal y duro, ❌ por 0,4 % con verde.
+
+**Recomendación: APLICAR** (ya está aplicado). La pista real manda: si la derecha no mejora en la Pi, volver a
+`PARAMETROS_V9`.
+
+### Qué hice (código)
+
+1. **V medida en el simulador** (`optimizar_pista_real.pista_real`): V de 84° (tramos inclinados a 42°), ancho 15-17 cm,
+   paralelo 28-32 cm, **tronco recto** antes de la división. Medido en la pista simulada: tronco 0,33 m, tramo inclinado
+   0,11-0,12 m, paralelo 0,28-0,31 m, separación 0,15-0,16 m. (Antes: 90°, 14-18 cm y la esquina de 45° a 0,24 m.)
+   Con esta geometría la v9 da derecha 91,4 % / izquierda 97,8 % (con la anterior 89,5 / 98,6 %).
+2. **GPU** (`sim_gpu_kernel.cu`, `sim_gpu.py`): `atras_extra`, `atras_extra_der`, `acercar_der`, los nuevos por lado y el
+   aviso negativo. `--verificar` con 4 configuraciones (incluida la V medida, aviso −0,09..−0,03 m y para):
+   **34.560/34.560 vueltas idénticas** al procesador. Arreglé un error de la caché de pistas con > 20.000 vueltas.
+3. `entrenar_todo.py`: por defecto la V medida (aviso −0,09..−0,03, para); `--v2` (busca la v2), `--puntaje-min-rama`
+   (la peor rama, castigo si completa menos que el ACTUAL o izq < 98 %, como `optimizar_v.py`), `--vueltas1`.
+   `validar_candidato.py`: por defecto la V medida (antes aviso a 0,26 m).
+4. **Entrenamiento F** `resultados_desktop/20261201_1437_F_V_medida_min_rama/`: `--solo-v --v2 --puntaje-min-rama
+   --horas 5 --vueltas1 100` (32.000 maniobras x 100 vueltas, 278 s). Los 4 mejores quedaron empatados en 20.000 vueltas
+   (der 96,3-96,5 %); elegí el de mejor rama peor (= `mejor.json`).
+
+### Dudas para la laptop
+
+1. **`buscar_atras_der = 2`**: en la derecha la maniobra casi no retrocede recto al empezar (en la izquierda sigue en 34).
+   Es lo que más sube la derecha. Si en la pista el carro, pidiendo la derecha, queda en el hueco blanco y no encuentra
+   la cinta, ese es el parámetro a mirar.
+2. El simulador duro sigue en 88-91 % en la derecha: si la pista real se parece más al duro, quizá haga falta más.
+3. `reversa_der` / `avance_der` (vuelta de 3 puntos propia para la derecha) entraron en la búsqueda pero el ganador no
+   los usa (quedaron en −1).
+
+---
+
 ## PARA LA PI (01/12/2026 ~12:45): LISTO PARA SUBIR
 
 El ganador D2 ya está aplicado en el repo (commit "Desktop: D2 aplicado..."). **No hay que cambiar nada más**:

@@ -41,10 +41,18 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # En 2000 pistas nuevas: rama pedida 87 % (izquierda 89 %, derecha 85 %) y completa 91 % de las pistas.
 # Seguir el borde (la vieja): 52 % (54 % / 50 %). Se eligió el mejor equilibrio entre acertar y completar
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
-PARAMETROS = dict(buscar_atras=33, reversa=14, giro_reversa=1, avance_min=0, avance=15, cortar=1, ventana=42,
-                  busca=3, busca_atras=13, memoria=1, umbral=0.378, comprometido=1, atras_recto=0,
-                  acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=0, acercar_der=0,
-                  buscar_atras_der=-1, reversa_der=-1, avance_der=-1)
+PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, avance=15, cortar=1, ventana=43,
+                  busca=3, busca_atras=17, memoria=0, umbral=0.378, comprometido=1, atras_recto=0,
+                  acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=2, acercar_der=0,
+                  buscar_atras_der=2, reversa_der=-1, avance_der=-1)
+# (01/12/2026 ~14:45, DESKTOP, v10: búsqueda grande de la V en la GPU con la V MEDIDA en el simulador, aviso 3-9 cm después
+#   de la división y para; 32.000 maniobras x 100 vueltas; puntaje = la peor rama) sobre la v9: buscar_atras 33 -> 34,
+#   ventana 42 -> 43, busca_atras 13 -> 17, atras_extra_der 0 -> 2, buscar_atras_der -1 -> 2 (en la DERECHA casi no
+#   retrocede recto antes de la maniobra), memoria 1 -> 0 (sin efecto con comprometido = 1).
+#   validar_candidato.py: derecha 92 -> 96 %, izquierda 98 -> 99 %, completa 98,9 -> 99,1 %; con verde derecha 91 -> 95 %,
+#   completa 98,8 -> 98,4 %; duro derecha 86 -> 88 %. Ver INFORME_DESKTOP.md. La v9, por si hay que volver:
+PARAMETROS_V9 = dict(PARAMETROS, buscar_atras=33, ventana=42, busca_atras=13, memoria=1, atras_extra_der=0,
+                     buscar_atras_der=-1)
 # (01/12/2026 ~15:10, laptop, optimizar_v.py con la V MEDIDA: aviso 3-9 cm después de la división y para; 160 x 200
 #   vueltas + 1000 nuevas) sobre la v2: reversa 11 -> 14, avance_min 1 -> 0, cortar 0 -> 1, umbral 0,36 -> 0,378:
 #   derecha 71,5 -> 90,6 %, izquierda 98,7 -> 99,1 %, completa 98,9 -> 99,6 %.

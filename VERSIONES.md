@@ -21,7 +21,7 @@
 | F2 | **Verde**: retrocede 3 s siguiendo la cinta, con la reversa lenta (`rl = 100`) | `RetrocesoVerde`, `config_colores.RETROCEDER_SEG = 3.0` | Requisito del proyecto | 30/11 |
 | F2c | Si en la reversa del verde **pasa la cinta, vuelve al último negro** (deshace el camino) y sigue | `RetrocesoVerde`, `VOLVER_EXTRA = 8` | "Que vuelva al último lugar negro" (corrida 10:33) | 01/12 |
 | F3 | Conductor **D2**, **tope de reversa 15**, `inercia = 0` en la Pi, pausa de giro `ESPERA_GIRO = 2` | `conductor_predictivo.VARIANTES["predictivo"]`, `config_carro` | "Tiene que haber un límite en esa reversa"; "primero las ruedas y después el movimiento" | 01/12 |
-| F4 | **V v2 afinada** con la geometría MEDIDA (`acercar_cm = 0`): al contar el amarillo los sensores ya están dentro de la V | `bifurcacion_decidida.PARAMETROS` | Derecha 3 % con la v3 → 90,6 % en el simulador | 01/12 |
+| F4 | **V v2 afinada** con la geometría MEDIDA (`acercar_cm = 0`): al contar el amarillo los sensores ya están dentro de la V. v10: en la derecha casi no retrocede recto antes de la maniobra (`buscar_atras_der = 2`) | `bifurcacion_decidida.PARAMETROS` | Derecha 3 % con la v3 → 90,6 % (v9) → 96 % (v10) en el simulador | 01/12 |
 | F5a | Si el ESP32 deja de mandar lecturas: **pulso de reinicio** y espera 1 s antes de parar | `pi_hardware.ESP.reiniciar_esp`, `ESPERA_REINICIO_SEG` | El ESP32 se quedó colgado (corrida 08:44) | 01/12 |
 | F5b | Sin límite de tiempo (se para con Detener); para tras **12 s** sin línea | `config_carro` | Pedido | 30/11 |
 | F5d | Detector de **PEGADO** + empujón al otro sentido | `PEGADO_*`, `EMPUJE_PASOS` | El motor se quedaba pegado | 30/11 |
@@ -44,4 +44,5 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v6 | 01/12 ~12:40 | desktop | Conductor D2 (GPU), V v3 afinada | `76e8bf5` |
 | v7 | 01/12 ~13:40-14:10 | laptop | V: `atras_extra_der` (rama derecha) | `6559093`, `45e3c8f` |
 | v8 | 01/12 ~14:40 | laptop | V medida: vuelve la v2 (`acercar_cm = 0`) | commit "V: vuelve la v2" |
-| **v9** | **01/12 ~15:20** | laptop | **V v2 afinada (#21: der 90,6 %), protección de color 10 cm / 8 s (F1e), `verificar_funciones.py` y esta tabla** | este commit |
+| v9 | 01/12 ~15:20 | laptop | V v2 afinada (#21: der 90,6 %), protección de color 10 cm / 8 s (F1e), `verificar_funciones.py` y esta tabla | `c1ea8b7` |
+| **v10** | **01/12 ~15:45** | desktop | **V medida en el simulador (V de 84°, tronco recto 0,33 m) y búsqueda grande de la V en la GPU: `buscar_atras_der` 2, `atras_extra_der` 2, `busca_atras` 17 (der 92 → 96 %, izq 98 → 99 %). La v9 queda en `PARAMETROS_V9`** | este commit |
