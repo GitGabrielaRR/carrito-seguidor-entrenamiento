@@ -69,7 +69,29 @@ derecha son más largas: `reversa_der` 12). Atascos, zigzag y cm atrás iguales.
 `bifurcacion_decidida.py`): es justo el caso que falla en la pista (llegar torcido) y ahí la derecha sube de 71-82 % a
 91-92 % en el simulador. Decide la laptop.
 
-### 4. Verde (TAREA v13, punto 2): en curso (otra sesión del desktop). No está en este commit.
+### 4. Verde (TAREA v13, punto 2): reversa de 3 s SEGUIDOS. Hecho, NO activo: DECIDE LA LAPTOP
+
+Detalle en `pruebas_verde/RESUMEN.md`. Nuevo **`retroceso_camino.RetrocesoCamino`** (misma interfaz que
+`RetrocesoVerde`): retrocede **deshaciendo el camino** (las últimas acciones ejecutadas, de la más nueva a la más vieja:
+mismo giro, sentido contrario, reversa lenta; cada paso adelante ≈ 2,2 pasos de reversa lenta) durante los 3 s, sin avanzar
+nunca; si ve la cinta con |error| < 0,6 la sigue en reversa. En `pi_conducir.py`: historial `hist_acciones` (últimas 120
+acciones ejecutadas, sin pausas) y **`VERDE_MODO = "retroceso"` (el de siempre) / `"camino"` (el nuevo)**.
+`verificar_funciones.py`: F2e-F2g nuevos (modo válido, reversa seguida aunque cruce la cinta, deshace el giro): TODO OK.
+
+2000 vueltas por variante, mismas semillas, V nueva ("perdido" = el verde 1-3 pasos después de perder la cinta, como la #18):
+
+| | Reversa seguida (de 60) | ≥ 55 seguidos | Completa | Termina viendo la cinta | Se sale |
+| --- | --- | --- | --- | --- | --- |
+| Normal: retroceso → **camino** | 41,9 → **58,6** | 43 → **99,8 %** | 89,4 → 88,0 % ❌ | 88,9 → 90,2 % | 0 → 0 % |
+| Normal, llegando perdido | 41,2 → **58,0** | 41 → **100 %** | 89,7 → 89,1 % | 87,3 → 89,6 % | 0 → 0 % |
+| Duro | 37,8 → **58,6** | 33 → **99,8 %** | 87,3 → 85,0 % ❌ | 82,0 → 83,5 % | 0 → 0 % |
+| Duro, llegando perdido | 37,1 → **58,0** | 29 → **100 %** | 87,5 → 85,5 % ❌ | 82,5 → 83,7 % | 0 → 0 % |
+
+(58 = el máximo: 60 pasos menos los 2 de la pausa de giro.) **Cumple los 3 s seguidos, pero completa 0,6-2,5 puntos menos:**
+al terminar los 3 s el carro queda 3-6 cm al lado de la cinta con la cinta ADELANTE, el conductor normal se ve perdido,
+busca hacia ATRÁS y se aleja. El arreglo de fondo sería que el conductor busque hacia adelante después del verde (está en
+`conductor_predictivo.py`; no se tocó). **Recomendación:** si la usuaria prefiere los 3 s seguidos aunque complete 1-2
+puntos menos, `VERDE_MODO = "camino"` (y fila v15 en `VERSIONES.md`). Decide la laptop.
 
 ---
 

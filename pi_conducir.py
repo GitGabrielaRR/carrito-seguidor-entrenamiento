@@ -42,6 +42,7 @@ from comun import (ACTIONS, CONDUCTORES, NOMBRES, VERSION_ESTADO, ConductorConBi
 from interfaz import InterfazAuto, InterfazTerminal
 from pi_hardware import AMARILLO, Calibracion, abrir_esp, crear_actuador, nombre_color
 from bifurcacion_decidida import M_ADELANTE, M_ATRAS
+from retroceso_camino import HISTORIAL_MAX, RetrocesoCamino
 
 ROJO, VERDE, AZUL = 2, 3, 4
 LECTURAS_COLOR = 2          # lecturas seguidas del mismo color para contarlo
@@ -134,7 +135,11 @@ V2_FRENO = 0               # pasos de freno al bajar de la 2 a la 1 (apagado: al
 RETRO_PERDIDA = 24          # acción retroceder (verde): pasos sin cinta antes de terminarla (1,2 s; antes 8:
                             # el 01/12 el verde llegó con el carro ya pasado de la cinta y cortaba la reversa a
                             # los 0,4 s, cuando la volvía a ver a los 0,8 s)
-ESPERA_REINICIO_SEG = 1.0   # si el ESP32 deja de mandar lecturas, esperar esto más a que vuelva (se reinicia en ~1 s)
+# (01/12/2026, desktop v14) acción del verde: "camino" = retroceso_camino.RetrocesoCamino (3 s de reversa SEGUIDOS
+# deshaciendo las últimas acciones ejecutadas; pedido de la usuaria tras las corridas #13 y #18, que retrocedían en
+# pedazos) o "retroceso" = RetrocesoVerde (sigue la cinta y vuelve al último negro si la pasa; la de antes)
+VERDE_MODO = "retroceso"   # v15: "camino" cumple los 3 s seguidos pero completa 1-2,5 pts menos en el sim (pruebas_verde/RESUMEN.md)
+ESPERA_REINICIO_SEG = 1.0  # si el ESP32 deja de mandar lecturas, esperar esto más a que vuelva (se reinicia en ~1 s)
 RESPUESTA_DE_ACCION = {"rama_izq": "izq", "rama_der": "der", "rama_elegida": "rama",
                        "cambiar_velocidad": "velocidad"}
 
@@ -281,7 +286,8 @@ def correr(a, interfaz=None, estado=None):
     pre_giro = 0; d_ant = 0; g_ant = 0           # girar antes de cambiar de sentido (ESPERA_GIRO)
     empuje = 0; dir_empuje = 0; ultimo_pegado = -10 ** 6   # empujón al otro sentido si se vuelve a pegar
     pendiente = False                             # tras la pausa del giro, ejecutar la acción decidida
-    retro = None; retro_lenta = False             # acción retroceder (verde): RetrocesoVerde
+    retro = None; retro_lenta = False             # acción retroceder (verde): RetrocesoCamino o RetrocesoVerde
+    hist_acciones = deque(maxlen=HISTORIAL_MAX)   # últimas acciones EJECUTADAS (d, g, lenta), sin pausas ni frenos
     freno_v2 = 0                                  # pasos de freno pendientes al salir de la velocidad 2
     n_reinicios_esp = 0                           # veces que el ESP32 dejó de mandar lecturas y volvió
     v2_activa = False; n_recto_v2 = 0             # velocidad 2 solo en recta
@@ -313,7 +319,9 @@ def correr(a, interfaz=None, estado=None):
             forzada, forzada_hasta = "frenar", t + CC.FRENAR_SEG
         elif respuesta == "retroceder":
             forzada, forzada_hasta = "retroceder", t + CC.RETROCEDER_SEG
-            retro = RetrocesoVerde()
+            retro = (RetrocesoCamino(list(hist_acciones)) if VERDE_MODO == "camino" else RetrocesoVerde())
+            if VERDE_MODO == "camino":
+                eventos.append((round(t, 2), f"retroceder por el camino: plan de {len(retro.plan)} pasos en reversa"))
         elif respuesta in ("velocidad", "v1", "v2"):
             velocidad = (3 - velocidad) if respuesta == "velocidad" else int(respuesta[1])
             esp.velocidad(1); v2_activa = False; n_recto_v2 = 0   # la 2 la pone el ciclo, solo en recta
@@ -341,6 +349,8 @@ def correr(a, interfaz=None, estado=None):
                     intentos = retro.intentos
                     r = retro.paso(perc, pasos, tiempo_acabado=t >= forzada_hasta)
                     if r is None:
+                        if hasattr(retro, "al_terminar"):    # (v15) RetrocesoCamino: reinicia el conductor
+                            retro.al_terminar(conductor, perc)
                         if perc.is_lost:
                             eventos.append((round(t, 2), "retroceder: terminó sin ver la cinta, sigue el conductor"))
                         retro = None; forzada = None; retro_lenta = False
@@ -393,8 +403,10 @@ def correr(a, interfaz=None, estado=None):
                 act.parar(); d_ant, g_ant = 0, 0
             elif lenta and hasattr(act, "reversa_lenta") and not pre_giro:
                 act.reversa_lenta(g_n); d_ant, g_ant = -1, g_n; pendiente = False
+                hist_acciones.append((-1, g_n, True))
             elif empuje:
                 act.mover(dir_empuje, g_ant); empuje -= 1; girando_quieto = "empuje"; hist_crudo.clear()
+                hist_acciones.append((dir_empuje, g_ant, False))
                 if not empuje:
                     d_ant = dir_empuje                # la siguiente orden cambia de sentido: impulso nuevo
             elif pre_giro:
@@ -406,6 +418,8 @@ def correr(a, interfaz=None, estado=None):
                 # (21:33) sin esto, tras la pausa el conductor creía que ya había avanzado 1 paso y volvía a la
                 # reversa sin avanzar nunca: encadenaba reversa-pausa-reversa y se devolvía
                 act.accion(accion); d_ant, g_ant = d_n, g_n; pendiente = False
+                if d_n != 0:
+                    hist_acciones.append((d_n, g_n, False))   # para la reversa del verde por el camino
             # velocidad 2 solo en recta y centrado
             if velocidad == 2:
                 base_c = getattr(conductor, "base", conductor)

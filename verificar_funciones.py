@@ -58,7 +58,7 @@ chequeo("F1e color falso tras retroceder junto a la marca anterior no rompe la r
 chequeo("F1f lectura suelta de 1 = ruido", contar([(V, 0.0167)] + [(B, 0.0167)] * 6) == [])
 chequeo("F1g constantes", (P.LECTURAS_COLOR, P.BLANCO_ENTRE) == (2, 3), f"{P.LECTURAS_COLOR}, {P.BLANCO_ENTRE}")
 
-print("F2. Verde: retroceder 3 s siguiendo la cinta, lento, y volver al último negro si la pasa")
+print("F2. Verde: retroceder 3 s siguiendo la cinta, lento, y volver al último negro si la pasa (alternativa: por el camino, seguido)")
 chequeo("F2a RETROCEDER_SEG = 3,0 (requisito del proyecto)", CC.RETROCEDER_SEG == 3.0, CC.RETROCEDER_SEG)
 chequeo("F2b RetrocesoVerde existe con VOLVER_EXTRA y RETRO_PERDIDA", hasattr(P, "RetrocesoVerde") and P.VOLVER_EXTRA >= 1 and P.RETRO_PERDIDA >= 8)
 
@@ -73,6 +73,24 @@ acc = [rv.paso(_Perc(False, -0.5), i) for i in range(3)] + [rv.paso(_Perc(True, 
 adelante = [a for a in acc if a and P.ACTIONS[a[0]][0] > 0]
 chequeo("F2c si pasa la cinta, vuelve hacia adelante (deshace el camino)", len(adelante) > 0)
 chequeo("F2d la reversa del verde usa la reversa lenta del ESP32", all(a[1] for a in acc[:3]))
+
+# (01/12/2026, desktop, pedido de la usuaria tras las corridas #13 y #18: la reversa de 3 s tiene que ser SEGUIDA)
+# alternativa lista: retroceder por el camino por donde vino (retroceso_camino.RetrocesoCamino, VERDE_MODO = "camino").
+# Por defecto sigue "retroceso" (RetrocesoVerde): en el simulador "camino" completa 1-2,5 pts menos (pruebas_verde/RESUMEN.md)
+import retroceso_camino as RCam  # noqa: E402
+chequeo("F2e VERDE_MODO válido y RetrocesoCamino disponible con el historial de acciones",
+        P.VERDE_MODO in ("camino", "retroceso") and getattr(RCam.RetrocesoCamino, "USA_HISTORIAL", False)
+        and RCam.HISTORIAL_MAX >= 60, P.VERDE_MODO)
+hist = [(1, 0)] * 40 + [(-1, 1)] * 5 + [(1, -1)] * 30            # como llega en la #18: adelante-der y se pierde
+rc = RCam.RetrocesoCamino(hist)
+# los sensores como en la #18: perdida, cruza la cinta de un sensor al otro, perdida otra vez...
+lect = ([_Perc(True, side=-1)] * 15 + [_Perc(False, -0.4, -1), _Perc(False, 0.9, 1)] + [_Perc(True, side=1)] * 10) * 3
+lect = (lect + [_Perc(True, side=1)] * 60)[:60]
+pasos_v = [rc.paso(p, i, tiempo_acabado=i >= 58) for i, p in enumerate(lect)]
+dados = [x for x in pasos_v if x is not None]
+chequeo("F2f la reversa del verde es SEGUIDA: 58 pasos (3 s menos la pausa de giro), todos atrás y lentos, aunque cruce la cinta",
+        len(dados) >= 55 and all(P.ACTIONS[x[0]][0] < 0 and x[1] for x in dados), f"{len(dados)} pasos")
+chequeo("F2g el camino deshace el giro (adelante-der -> atrás-der)", P.ACTIONS[dados[0][0]] == (-1, -1), P.ACTIONS[dados[0][0]])
 
 print("F3. Conductor como corre en la Pi")
 c = crear("predictivo", busqueda=C.BUSQUEDA_PI, inercia=0)

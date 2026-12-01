@@ -161,6 +161,8 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
             if retro is not None:
                 rr = retro.paso(env.perc, t, tiempo_acabado=t >= t_fin)
                 if rr is None:
+                    if hasattr(retro, "al_terminar"):  # (v14) p. ej. RetrocesoCamino reinicia el conductor
+                        retro.al_terminar(pol, env.perc)
                     retro = None; lenta = False; v_info["verde_fin_perdida"] = env.perc.is_lost
                     if hist_verde is not None:
                         v_info["verde_fin_off"] = env.off
