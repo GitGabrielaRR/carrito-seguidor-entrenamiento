@@ -25,7 +25,35 @@ sys.path.insert(0, AQUI)
 import config_carro as C  # noqa: E402
 
 # rangos de la física y de las imperfecciones (se sortean por corrida)
+# (01/12/2026 ~16:30, desktop, calibrar_sim.py) RECALIBRADO con las corridas reales #10, #11 y #12 (sensores arreglados,
+# calibración de las 14:51; TAREA_DESKTOP ~16:00). Con el conductor y la V actuales:
+#                 reversa   pausa de giro   pérdidas/100 siguiendo   atascos/min
+#   real          34,6 %    16,5 %          14,5                     3,9
+#   antes (REAL_ANTERIOR) 32,9 %  13,3 %    20,3                     1,29
+#   ahora         36.7 %    12.2 %          14.3                     3.78
+# Escalas sobre los rangos anteriores: {"vibra": 0.584, "corre": 0.495, "pega": 2.019, "tau": 1.842, "friccion": 2.711, "v": 0.873, "v_rev": 0.942, "golpe": 1.1, "golpe_grande": 1.681, "patina": 0.915}
+# (motor con más inercia y que se pega más, más fricción, ~13 % más lento, menos vibración y corrimiento del sensor)
 REAL = dict(
+    tau=(0.2763, 0.8289),
+    sig=(0.005, 0.01),
+    der=(0.65, 1.0),
+    v=(0.7159, 0.8293),
+    v_rev=(0.7724, 0.8949),
+    dmax=(0.85, 1.1),
+    t_dir=(0.7, 2.0),
+    ruido=(0.02, 0.05),
+    friccion=(0.0813, 0.2711),
+    patina=(0.732, 0.915),
+    golpe=(0.165, 0.66),
+    golpe_grande=(0.0, 0.0504),
+    pega=(0.0, 0.5048),
+    brillo_min=(0.55, 1.0),
+    calib=(0.75, 1.1),
+    retardo=(0, 1),
+    vibra=(0.2044, 0.3212),
+    corre=(0.0015, 0.0025),
+)
+REAL_ANTERIOR = dict(
     tau=(0.15, 0.45), sig=(0.005, 0.010), der=(0.65, 1.0), v=(0.82, 0.95), v_rev=(0.82, 0.95),
     dmax=(0.85, 1.10), t_dir=(0.7, 2.0), ruido=(0.02, 0.05),
     friccion=(0.03, 0.10),        # variación de la velocidad en cada paso (fracción)
@@ -44,6 +72,7 @@ REAL = dict(
 ESPERA_GIRO = 3
 FRENO = 0.6      # fracción de la velocidad que queda en cada paso de freno (01/12: calibrar con las reversas reales)
 ANTICIPO_V = None  # m: distancia sensores de cinta -> V cuando se ve el amarillo (pista real ~0,26; None = la de config)
+PAUSA_SOLO_LADO = False  # (01/12 ~16:20, prueba) True: la pausa de giro solo si las ruedas cambian de lado al cambiar de sentido
 PARAR_AVISO = False  # True: el carro se detiene al ver el amarillo (como la Pi, que pregunta la rama)
 LARGA = 31       # una reversa de más de estos pasos cuenta como 'larga'
 BIF_PARAMS = {}  # cambios a la maniobra de la V (bifurcacion_decidida.PARAMETROS)
@@ -109,6 +138,7 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
     # (01/12 ~16:40, desktop) métricas DENTRO de la maniobra de la V (desde el aviso hasta que termina), para separar lo
     # que pasa en la V de la conducción normal. Solo miden: no cambian la vuelta.
     pasos_man = rev_man = n_rev_man = rev16_man = atascos_man = 0; ini_man = False
+    pasos_pausa = 0                                 # (01/12 ~16:10) pasos en la pausa de giro: solo mide
     while not done:
         man = pol.activo                            # este paso lo decide la maniobra de la V
         if verde is not None and t == verde[0]:
@@ -124,10 +154,11 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
             else:
                 a = pol(env.perc)
         d_n, g_n = ACTIONS[a]
-        if not pre and not pendiente and espera_giro and d_ant != 0 and d_n != d_ant:
+        if (not pre and not pendiente and espera_giro and d_ant != 0 and d_n != d_ant
+                and (not PAUSA_SOLO_LADO or g_n != g_ant)):
             pre = espera_giro
         if pre:
-            cmd = (0, g_n); pre -= 1; g_ant = g_n
+            cmd = (0, g_n); pre -= 1; g_ant = g_n; pasos_pausa += 1   # pausa de giro ("girando-quieto" en la Pi)
             if not pre:
                 pendiente = True
         else:
@@ -205,7 +236,7 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         elif env.off > C.OFF_MAX or env.lost > C.LOST_MAX or t >= C.PASOS_MAX:
             done = True
     rama = [tk == lb for lb, tk in zip(env.bif_lado, env.bif_tomada) if tk != 0]
-    res = dict(llegada=llegada, pasos_man=pasos_man, rev_man=rev_man, n_rev_man=n_rev_man, rev16_man=rev16_man,
+    res = dict(pasos_pausa=pasos_pausa, llegada=llegada, pasos_man=pasos_man, rev_man=rev_man, n_rev_man=n_rev_man, rev16_man=rev16_man,
                atascos_man=atascos_man, ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
                perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado), bif=list(zip(env.bif_lado, env.bif_tomada)),
                n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,

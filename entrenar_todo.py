@@ -39,7 +39,7 @@ import sim_realista as S  # noqa: E402
 # La V como en la pista real: (01/12 ~14:50, V MEDIDA, TAREA_DESKTOP "PRIORIDAD AHORA") al contar el amarillo los
 # sensores de cinta ya están 3-9 cm DESPUÉS de la división (aviso negativo, sorteado por semilla) y el carro PARA (la Pi
 # pregunta la rama). Antes se suponía 0,20-0,32 m antes (era un dato falso).
-SIM = dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True)
+SIM = dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False)
 _BIF_ANTICIPO_DEF = C.BIF_ANTICIPO
 
 
@@ -73,8 +73,10 @@ ESPACIO_V2 = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_rev
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
 #   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
 PESOS = dict(cruces=1.0, rev16=0.0, rama=0.0, izq=0.7)
+# (01/12 ~16:30) con REAL recalibrado (más inercia, pega y fricción), el duro sube pega y fricción para seguir siendo
+# más difícil que el normal (antes pega 0,1-0,35 y fricción 0,05-0,15, que ahora serían más suaves que REAL)
 DURO = dict(S.REAL, vibra=(0.45, 0.70), golpe=(0.3, 0.9), golpe_grande=(0.01, 0.05), patina=(0.70, 0.95),
-            brillo_min=(0.45, 0.9), pega=(0.1, 0.35), calib=(0.65, 1.15), friccion=(0.05, 0.15))
+            brillo_min=(0.45, 0.9), pega=(0.2, 0.7), calib=(0.65, 1.15), friccion=(0.12, 0.35))
 N_VERDE = 600              # vueltas por finalista "con verde" (en el procesador: el verde no está en la GPU)
 
 
@@ -129,6 +131,9 @@ def dentro_fuera(res):
 def resumir(res):
     out = S.resumen(res)
     out.update(dentro_fuera(res))
+    P = sum(r["pasos"] for r in res)
+    out["pausa"] = sum(r.get("pasos_pausa", 0) for r in res) / max(1, P)          # fracción en pausa de giro
+    out["atascos_min"] = sum(r["atascos"] for r in res) / max(1e-9, P * C.DT / 60)
     for (z, p_), v in rama_por_profundidad(res).items():
         out[f"{'izq' if p_ == 1 else 'der'}_prof{z}"] = v
     out["rama_izq"], out["rama_der"] = rama_lados(res)
@@ -142,6 +147,27 @@ def resumir(res):
 def puntaje(res, pesos=None):
     p = dict(PESOS, **(pesos or {}))
     n = len(res)
+    if p.get("modo") == "conductor":
+        # (TAREA_DESKTOP 01/12 ~16:00, conducción normal) el puntaje de siempre + castigos extra a atascos, pausa de giro
+        # y pérdidas de la cinta; barandas: ni más reversas de 16+ pasos, ni más cruces bruscos, ni completar menos que el
+        # ACTUAL en las mismas vueltas.
+        s = S.puntaje(res)
+        P = sum(r["pasos"] for r in res)
+        seg = sum(r["seguir"] for r in res)
+        atascos = sum(r["atascos"] for r in res) / n
+        pausa = sum(r.get("pasos_pausa", 0) for r in res) / max(1, P)
+        perd = sum(r["perdidas"] for r in res) / max(1, seg)
+        s -= p.get("x_atascos", 0.15) * atascos + p.get("x_pausa", 1.0) * pausa + p.get("x_perdidas", 1.0) * perd
+        if "base_c" in p:
+            b = p["base_c"]
+            comp = sum(r["ok"] for r in res) / n
+            nrev = sum(r["n_rev"] for r in res)
+            rev16 = sum(r["rev16"] for r in res) / max(1, nrev)
+            cruces = sum(r["cruces"] for r in res) / max(1, seg)
+            s -= 3 * max(0.0, b["completa"] - 0.005 - comp)
+            s -= 10 * max(0.0, rev16 - b["rev16"] - 0.002)
+            s -= 3 * max(0.0, cruces - 1.03 * b["cruces"])
+        return s
     if p.get("modo") == "min_profundidad":
         # (pedido de la usuaria: comportamientos EXCLUSIVOS de la V, sin conductas perjudiciales) la peor de izq/der en
         # cada profundidad de llegada; castigo si completa menos que el ACTUAL o izq < 98 %; y barandas: FUERA de la
@@ -275,6 +301,11 @@ def main():
     ap.add_argument("--puntaje-min-rama", action="store_true",
                     help="puntaje = min(izq, der) con castigo si completa menos que el ACTUAL o izq < 98 %%")
     ap.add_argument("--vueltas1", type=int, default=None, help="vueltas por candidato en la fase 1 (50)")
+    ap.add_argument("--puntaje-conductor", action="store_true",
+                    help="castigos extra a atascos, pausa de giro y pérdidas + barandas (rev 16+, cruces, completa)")
+    ap.add_argument("--x-atascos", type=float, default=0.15, help="castigo extra por atasco por vuelta")
+    ap.add_argument("--x-pausa", type=float, default=1.0, help="castigo por fracción de pasos en pausa de giro")
+    ap.add_argument("--x-perdidas", type=float, default=1.0, help="castigo por pérdidas / pasos siguiendo")
     ap.add_argument("--puntaje-min-profundidad", action="store_true",
                     help="puntaje = la peor de izq/der por profundidad de llegada, con barandas DENTRO/FUERA de la V")
     ap.add_argument("--barandas", action="store_true",
@@ -303,6 +334,9 @@ def main():
     if a.puntaje_min_profundidad:
         pesos["modo"] = "min_profundidad"
         a.puntaje_min_rama = True
+    if a.puntaje_conductor:
+        pesos.update(modo="conductor", x_atascos=a.x_atascos, x_pausa=a.x_pausa, x_perdidas=a.x_perdidas)
+        a.puntaje_min_rama = True             # calcula la base (el ACTUAL en las mismas vueltas)
     if a.puntaje_min_estado:
         pesos["modo"] = "min_estado"
         a.puntaje_min_rama = True             # usa la misma base (completa del ACTUAL)
@@ -384,8 +418,10 @@ def main():
                              chunksize=1)
                 r = {k: sum(x[k] * len(sems[i::m]) for i, x in enumerate(r)) / len(sems)
                      for k in ("completa", "atascos", "rev_tope", "atascos_fuera", "rev16_fuera", "atascos_dentro",
-                               "rev_dentro")}   # (las tasas: promedio aproximado por vueltas)
+                               "rev_dentro", "cruces_100")}   # (las tasas: promedio aproximado por vueltas)
             pesos["base"] = r["completa"]
+            if "cruces_100" in r and "rev_tope" in r:
+                pesos["base_c"] = dict(completa=r["completa"], rev16=r["rev_tope"], cruces=r["cruces_100"] / 100)
             if "atascos_fuera" in r:
                 pesos["base_df"] = {k: r[k] for k in ("atascos_fuera", "rev16_fuera", "atascos_dentro", "rev_dentro")}
             if "atascos" in r and a.barandas:

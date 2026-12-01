@@ -500,7 +500,7 @@ enum { SF_V_AD, SF_V_AT, SF_DMAX, SF_DMAX_DER, SF_T_TOPE, SF_T_CENTRO, SF_TAU, S
 // resultados por vuelta
 enum { O_OK, O_IDX, O_T, O_REV, O_LARGAS, O_ATASCOS, O_PERDIDAS, O_SEGUIR, O_CRUCES, O_RAMA, O_NREV,
        O_PASOS_REV, O_REV16, O_DESBORDE, O_TOMADA, O_LLEGADA = O_TOMADA + MAXB, O_MAN = O_LLEGADA + 3 * MAXB,
-       NOUT = O_MAN + 5 };
+       NOUT = O_MAN + 6 };
 
 struct Env {
     double x, y, th, off;
@@ -611,15 +611,16 @@ extern "C" __global__ void correr_vueltas(
     double e_prev = 0.0;
     (void)g_ant;
 
-    int pasos_man = 0, rev_man = 0, n_rev_man = 0, rev16_man = 0, atascos_man = 0, ini_man = 0;
+    int pasos_man = 0, rev_man = 0, n_rev_man = 0, rev16_man = 0, atascos_man = 0, ini_man = 0, pasos_pausa = 0;
     while (!done) {
         int man = bif.fase != F_NADA;               // este paso lo decide la maniobra de la V
         if (!pre && !pendiente) a = bif_call(&bif, &pol, &perc);
         int d_n = ACC_D(a), g_n = ACC_G(a);
-        if (!pre && !pendiente && espera_giro && d_ant != 0 && d_n != d_ant) pre = espera_giro;
+        if (!pre && !pendiente && espera_giro && d_ant != 0 && d_n != d_ant && (!PAUSA_SOLO_LADO || g_n != g_ant))
+            pre = espera_giro;
         int cmd_d, cmd_g;
         if (pre) {
-            cmd_d = 0; cmd_g = g_n; pre -= 1; g_ant = g_n;
+            cmd_d = 0; cmd_g = g_n; pre -= 1; g_ant = g_n; pasos_pausa += 1;
             if (!pre) pendiente = 1;
         } else {
             cmd_d = d_n; cmd_g = g_n; d_ant = d_n; g_ant = g_n; pendiente = 0;
@@ -720,7 +721,7 @@ extern "C" __global__ void correr_vueltas(
     o[O_PERDIDAS] = perdidas; o[O_SEGUIR] = seguir; o[O_CRUCES] = cruces; o[O_RAMA] = rama; o[O_NREV] = n_rev;
     o[O_PASOS_REV] = pasos_rev; o[O_REV16] = rev16; o[O_DESBORDE] = bif.desborde;
     o[O_MAN] = pasos_man; o[O_MAN + 1] = rev_man; o[O_MAN + 2] = n_rev_man; o[O_MAN + 3] = rev16_man;
-    o[O_MAN + 4] = atascos_man;
+    o[O_MAN + 4] = atascos_man; o[O_MAN + 5] = pasos_pausa;
     for (int k = 0; k < MAXB; k++) {
         o[O_TOMADA + k] = bif_tomada[k];
         o[O_LLEGADA + 3 * k] = lleg_e[k]; o[O_LLEGADA + 3 * k + 1] = lleg_r[k]; o[O_LLEGADA + 3 * k + 2] = lleg_p[k];

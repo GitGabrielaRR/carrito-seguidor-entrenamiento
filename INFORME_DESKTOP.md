@@ -4,6 +4,41 @@
 
 ---
 
+## 01/12/2026 ~16:40: simulador RECALIBRADO con las corridas #10-#12 (TAREA ~16:00, punto 1). Entrenamiento del conductor EN PROGRESO
+
+**La Pi sigue igual (v11).** Este commit cambia el SIMULADOR, no lo que corre en el carro.
+
+Con el conductor y la V actuales (aviso de la V medido, para), `calibrar_sim.py` (nuevo; 240 configuraciones de la física
++ las 12 mejores validadas en 1500 vueltas, en la GPU; resultado en `pruebas_calibracion/`):
+
+| | Reversa | Pausa de giro | Pérdidas / 100 siguiendo | Atascos / min | Completa |
+| --- | --- | --- | --- | --- | --- |
+| **Real** (#10, #11, #12; atascos sin los frenos del azul: 30 en 7,6 min) | 34,6 % | 16,5 % | 14,5 | 3,9 | — |
+| Simulador antes (`REAL_ANTERIOR`) | 32,9 % | 13,3 % | **20,3** | **1,29** | 99,2 % |
+| **Simulador recalibrado** (`REAL`) | 36,7 % | 12,2 % | **14,3** | **3,78** | 91,4 % |
+
+- El simulador anterior perdía la cinta de más y **se atascaba 3 veces menos** que el carro: justo lo que la usuaria
+  nota ("se queda leyendo el mismo lugar") no aparecía, y por eso los entrenamientos no lo castigaban.
+- Cambios (escala sobre los rangos de antes): inercia del motor `tau` ×1,8, motor que se pega `pega` ×2, `friccion` ×2,7,
+  velocidad `v` ×0,87 / `v_rev` ×0,94, patinaje ×0,92, golpes ×1,1-1,7, **menos** vibración (×0,58) y corrimiento del
+  sensor (×0,5) (encaja con la barra arreglada y la calibración nueva). Todas las mejores configuraciones coinciden en
+  esa dirección.
+- **No ajusta la pausa de giro** (12 % vs 16,5 % real): en el simulador la pausa son exactamente `ESPERA_GIRO` pasos por
+  cada cambio de sentido. **Duda:** ¿en la Pi "girando-quieto" incluye algo más (p. ej. el detector de pegado o el
+  empujón)?
+- Con la física nueva el conductor actual completa 91 % de las vueltas en el simulador (antes 99 %): la pista simulada
+  es más difícil, como la real.
+- `entrenar_todo.DURO` subió `pega` (0,2-0,7) y `friccion` (0,12-0,35) para seguir siendo más difícil que el normal.
+- Nuevo en el simulador y la GPU (por defecto apagados / solo miden): `pasos_pausa` (pasos en pausa de giro) y
+  `PAUSA_SOLO_LADO` (la pausa solo si las ruedas cambian de lado; TAREA punto 3). `--verificar`: 30.000/30.000 vueltas
+  idénticas en 5 configuraciones (incluida esa). `verificar_funciones.py`: TODO OK.
+
+**En progreso:** entrenamiento del CONDUCTOR sobre el simulador recalibrado (V congelada en v10; castigo extra a atascos,
+pausa de giro y pérdidas; barandas: ni más reversas de 16+, ni más cruces, ni completar menos que el ACTUAL; meta
+atascos −30 %) y la prueba de `ESPERA_GIRO` 1 vs 2 y `PAUSA_SOLO_LADO`.
+
+---
+
 ## EN PROGRESO (01/12/2026 ~16:50): entrenamiento I, la V "exclusiva" (~5 min). La Pi sigue en v10: se puede probar
 
 **Para las pruebas físicas de ahora:** la Pi queda con la **v10** (nada que subir de este commit; `PARAMETROS` no
