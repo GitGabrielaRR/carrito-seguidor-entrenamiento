@@ -4,6 +4,28 @@
 
 ---
 
+## 01/12/2026 ~20:05: corrida #23 (TAREA ~19:50). Entrenamiento L EN PROGRESO. La Pi no cambia
+
+- **Verde y V son independientes** (la usuaria: están bien separados en la pista). En el simulador, con la K, el verde
+  "camino" no cambia el acierto de la maniobra de la V cuando el carro llega a ella; lo que baja es que más vueltas se
+  pierden DESPUÉS del verde y no llegan a la V (no llegó: 3,8 % con "retroceso" → 5,3 % con "camino"). Es el problema de
+  "buscar adelante después del verde" (v15), no de la V.
+- **Nuevo en la maniobra de la V** (Python + GPU, por defecto 0 = la K sigue igual): `busca_fin` (si la búsqueda del borde
+  se agota, seguir ADELANTE hacia la rama pedida en vez de terminar perdido tras 18 pasos atrás), `borde_min` (terminar
+  solo tras N pasos siguiendo el borde CON la cinta vista), `post_bloqueo` (N pasos tras terminar en los que el conductor
+  no puede avanzar girando hacia la otra rama). Son los arreglos del punto 4 de la tarea.
+- **Nuevo en el verde** (`retroceso_camino.py`, por defecto 0): `FIN_ADELANTE` / `FIN_GIRO` = al terminar los 3 s sin ver la
+  cinta, buscarla ADELANTE N pasos (hacia el último lado visto). Falta portarlo a la GPU y buscar el mejor valor.
+- **El verde en la GPU** (`RetrocesoVerde`), `py sim_gpu_verde.py`: 4800/4800 idénticas. `--verificar` OK. TODO OK.
+- **El caso de la #23 (llegar perdido a 7-9 cm) todavía NO se reproduce en el simulador:** la K acierta la derecha 98 %
+  sin torcer, 95 % torcida y 89 % torcida y corrida 5 cm (en la pista fue 1 de 2). Le falta al simulador lo que pasa
+  cuando la maniobra termina perdida y el conductor gira hacia la otra rama.
+- **En progreso — entrenamiento L:** solo la V (desde la K), llegada torcida −10..25° y corrida ±5 cm, puntaje = peor rama
+  por ángulo, castigo por cada paso atrás dentro de la V (la usuaria: "se fue un montón hacia atrás"), barandas dentro /
+  fuera, y los tres parámetros nuevos en la búsqueda.
+
+---
+
 ## 01/12/2026 ~19:15: el verde también corre en la GPU. La usuaria reporta: la bifurcación con la K (v14) fue EXITOSA
 
 - **Pista real (dato de la usuaria en el desktop):** con la V forzada K activa (v14), la bifurcación salió bien. Cuando

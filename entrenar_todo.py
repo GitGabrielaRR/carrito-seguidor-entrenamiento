@@ -69,7 +69,8 @@ ESPACIO_V2 = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_rev
                   atras_extra=("ent", 0, 8), atras_extra_der=("ent", 0, 14), comprometido=("ent", 0, 1),
                   memoria=("ent", 0, 1), buscar_atras_der=("ent", -1, 45), reversa_der=("ent", -1, 20),
                   avance_der=("ent", -1, 22), atras_tronco=("ent", 0, 20), atras_tronco_der=("ent", -1, 20),
-                  atras_tronco_dos=("ent", 0, 10), reversa_max_cm=("ent", 0, 25), ventana_ad=("ent", 0, 1))
+                  atras_tronco_dos=("ent", 0, 10), reversa_max_cm=("ent", 0, 25), ventana_ad=("ent", 0, 1),
+                  busca_fin=("ent", 0, 15), borde_min=("ent", 0, 12), post_bloqueo=("ent", 0, 10))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
 #   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
@@ -201,6 +202,9 @@ def puntaje(res, pesos=None):
             s -= 10.0 * max(0.0, df["rev16_fuera"] - b["rev16_fuera"] - 0.0005)
             s -= 1.0 * max(0.0, df["atascos_dentro"] - 1.05 * b["atascos_dentro"] - 0.005)
             s -= 0.01 * max(0.0, df["rev_dentro"] - 1.05 * b["rev_dentro"])
+        if p.get("x_rev_dentro"):
+            # (01/12 ~19:50, pista: "se volvió a ir un montón hacia atrás" en la V) castigo por cada paso atrás DENTRO de la V
+            s -= p["x_rev_dentro"] * dentro_fuera(res)["rev_dentro"]
         return s
     if p.get("modo") == "min_estado":
         # (TAREA_DESKTOP 16:10) la peor de las 4: izquierda/derecha llegando en el hueco (A) o sobre la cinta (B), con los
@@ -330,6 +334,8 @@ def main():
     ap.add_argument("--x-atascos", type=float, default=0.15, help="castigo extra por atasco por vuelta")
     ap.add_argument("--x-pausa", type=float, default=1.0, help="castigo por fracción de pasos en pausa de giro")
     ap.add_argument("--x-perdidas", type=float, default=1.0, help="castigo por pérdidas / pasos siguiendo")
+    ap.add_argument("--x-rev-dentro", type=float, default=0.0,
+                    help="castigo por paso atrás por vuelta DENTRO de la maniobra de la V (min-profundidad / min-angulo)")
     ap.add_argument("--puntaje-min-angulo", action="store_true",
                     help="como --puntaje-min-profundidad pero la peor rama por ÁNGULO de llegada a la V")
     ap.add_argument("--giro-aviso", type=float, nargs=2, default=None, help="llegada torcida a la V, grados (+ = izq)")
@@ -365,6 +371,7 @@ def main():
         pesos["modo"] = "min_profundidad"
         if a.puntaje_min_angulo:
             pesos["bins"] = "angulo"
+        pesos["x_rev_dentro"] = a.x_rev_dentro
         a.puntaje_min_rama = True
     if a.puntaje_conductor:
         pesos.update(modo="conductor", x_atascos=a.x_atascos, x_pausa=a.x_pausa, x_perdidas=a.x_perdidas)

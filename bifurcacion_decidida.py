@@ -45,7 +45,12 @@ PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, ava
                   busca=3, busca_atras=17, memoria=0, umbral=0.378, comprometido=1, atras_recto=0,
                   acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=2, acercar_der=0,
                   buscar_atras_der=2, reversa_der=-1, avance_der=-1, atras_tronco=0, atras_tronco_der=-1, atras_tronco_dos=0,
-                  reversa_max_cm=0, ventana_ad=0)
+                  reversa_max_cm=0, ventana_ad=0, busca_fin=0, borde_min=0, post_bloqueo=0)
+# busca_fin / borde_min / post_bloqueo (01/12/2026 ~20:00, desktop, TAREA corrida #23: la K terminaba justo después de 18
+#   pasos atrás con la cinta perdida y el conductor normal elegía la rama 50/50). Por defecto 0 = como antes.
+#   busca_fin: si la búsqueda del borde se agota (busca + busca_atras), seguir ADELANTE hacia la rama pedida estos pasos
+#     antes de terminar. borde_min: la maniobra solo termina tras estos pasos siguiendo el borde CON la cinta vista.
+#   post_bloqueo: estos pasos después de terminar, el conductor normal no puede avanzar girando hacia la OTRA rama.
 # reversa_max_cm / ventana_ad (01/12/2026 ~18:15, desktop, TAREA v13 "forzar la curva"; corrida #19: la maniobra retrocedía
 #   hasta volver a la recta y la ventana se gastaba en reversas): reversa_max_cm > 0 = tope de lo que la maniobra puede
 #   retroceder (odometría neta desde el aviso); al llegar, deja las fases de reversa y pasa a `avance` (girar al tope hacia
@@ -128,7 +133,7 @@ class ConductorBifurcacionDecidida:
     def reiniciar(self):
         self.lado = 0; self.fase = None; self.n = 0; self.n_fase = 0; self.ultimo = 0
         self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
-        self.n_tronco = 0; self.n_ad = 0
+        self.n_tronco = 0; self.n_ad = 0; self.n_borde = 0; self.n_post = 0
         if hasattr(self.base, "reiniciar"):
             self.base.reiniciar()
 
@@ -136,7 +141,7 @@ class ConductorBifurcacionDecidida:
         """lado: 1 = rama izquierda, -1 = rama derecha. Empieza la maniobra."""
         self.lado = lado; self.fase = "acercar" if self.acercar_cm else "buscar_atras"; self.n = 0; self.n_fase = 0
         self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
-        self.n_ad = 0
+        self.n_ad = 0; self.n_borde = 0; self.n_post = 0
 
     @property
     def activo(self):
@@ -152,6 +157,7 @@ class ConductorBifurcacionDecidida:
 
     def _terminar(self):
         self.fase = None
+        self.n_post = self.post_bloqueo
         if hasattr(self.base, "forzar_lado"):      # que el conductor normal busque del lado correcto
             self.base.forzar_lado(self.lado if self.comprometido else self.ultimo)
 
@@ -166,10 +172,21 @@ class ConductorBifurcacionDecidida:
         self.plan = plan + [(1, self.lado)] * self.volver_extra
         self.camino = []
 
+    def _bloquear(self, a):
+        """post_bloqueo: justo después de la maniobra, no avanzar girando hacia la otra rama."""
+        if self.n_post > 0:
+            self.n_post -= 1
+            d, g = ACTIONS[a]
+            if d > 0 and g == -self.lado:
+                return ADELANTE[0]
+        return a
+
     def __call__(self, perc):
         if self.fase is None:
-            return self.base(perc)
+            return self._bloquear(self.base(perc))
         a = self._decidir(perc)
+        if self.fase is None:
+            a = self._bloquear(a)
         d, g = ACTIONS[a]
         self.recorrido += M_ADELANTE if d > 0 else (-M_ATRAS if d < 0 else 0.0)
         self.n_ad += d > 0
@@ -241,7 +258,8 @@ class ConductorBifurcacionDecidida:
             else:
                 return ADELANTE[lado]
         if self.fase == "borde":                    # 3) seguir el borde del lado pedido
-            if (self.n_ad if self.ventana_ad else self.n) >= self.ventana and not perc.is_lost:
+            if ((self.n_ad if self.ventana_ad else self.n) >= self.ventana and not perc.is_lost
+                    and self.n_borde >= self.borde_min):
                 self._terminar()
                 return self.base(perc)
             if self.n_extra > 0:                    # atras_extra: terminar de ganar ángulo aunque no la vea
@@ -260,11 +278,14 @@ class ConductorBifurcacionDecidida:
                     if tope:
                         return ADELANTE[hacia]      # no retroceder más allá del tope: seguir forzando hacia la rama
                     return ATRAS[-hacia]            # nariz hacia donde se vio la cinta
+                if self.perdido <= self.busca + self.busca_atras + self.busca_fin:
+                    return ADELANTE[hacia]          # busca_fin: no terminar atrás y perdido: seguir hacia la rama
                 self._terminar()
                 return self.base(perc)
             if self.perdido > self.busca:          # la reencontró retrocediendo: ganar ángulo antes de avanzar
                 self.n_extra = self.atras_extra + (self.atras_extra_der if lado < 0 else 0)
             self.perdido = 0
+            self.n_borde += 1                       # un paso más siguiendo el borde con la cinta vista
             if afuera >= self.umbral:
                 giro = lado             # la cinta sigue hacia afuera: girar hacia el lado pedido
             elif adentro < self.umbral:

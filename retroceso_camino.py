@@ -28,6 +28,9 @@ FIN_EXTRA = 0        # pasos de más (en reversa, por el plan) si a los 3 s no v
 VOLVER_FIN = 0       # al terminar los 3 s sin ver la cinta: pasos de reversa que puede deshacer hacia adelante
                      # hasta donde la vio por última vez (0 = no vuelve; termina y sigue el conductor)
 REINICIAR_CONDUCTOR = True   # al terminar, reiniciar el estado del conductor normal (ver al_terminar)
+FIN_ADELANTE = 0     # (01/12 ~19:40, desktop, TAREA v15) al terminar los 3 s SIN ver la cinta: pasos ADELANTE buscándola
+                     # (la cinta suele quedar adelante); termina en cuanto la ve. No cuentan en los 3 s. 0 = como antes
+FIN_GIRO = 1         # en esos pasos adelante: 1 = girando hacia el último lado donde la vio, 0 = recto
 HISTORIAL_MAX = 120# acciones que guarda pi_conducir para esto (6 s)
 
 
@@ -71,12 +74,17 @@ class RetrocesoCamino:
     """Reversa de 3 s seguidos deshaciendo el camino (ver el módulo). Interfaz de pi_conducir.RetrocesoVerde."""
     USA_HISTORIAL = True           # la fábrica recibe el historial de acciones ejecutadas
 
-    def __init__(self, historial=(), razon=None, corrige_e=None, fin_extra=None, volver_fin=None):
+    def __init__(self, historial=(), razon=None, corrige_e=None, fin_extra=None, volver_fin=None, fin_adelante=None,
+                 fin_giro=None, reiniciar=None):
         r = RAZON / LENTA if razon is None else razon       # reversa lenta: más pasos por paso adelante
         self.plan = armar_plan(historial, r)
         self.corrige_e = CORRIGE_E if corrige_e is None else corrige_e
         self.fin_extra = FIN_EXTRA if fin_extra is None else fin_extra
         self.volver_fin = VOLVER_FIN if volver_fin is None else volver_fin
+        self.fin_adelante = FIN_ADELANTE if fin_adelante is None else fin_adelante
+        self.fin_giro = FIN_GIRO if fin_giro is None else fin_giro
+        self.reiniciar = REINICIAR_CONDUCTOR if reiniciar is None else reiniciar
+        self.adelante = 0          # pasos adelante dados al final (fin_adelante)
         self.dados = []            # giros de los pasos en reversa ya dados
         self.ultimo_visto = None   # cuántos pasos llevaba la última vez que vio la cinta
         self.volver = None         # al terminar sin ver la cinta: giros del regreso hacia adelante
@@ -102,6 +110,9 @@ class RetrocesoCamino:
                 self.volver = [g for g in reversed(atras)][:self.volver_fin]
                 self.volver = [g for i, g in enumerate(self.volver) if i % 2 == 0]   # adelante ~2 veces más rápido
             if not self.volver:
+                if self.adelante < self.fin_adelante:   # buscarla ADELANTE (la cinta suele quedar adelante)
+                    self.adelante += 1; self.extra += 1
+                    return ACTIONS.index((1, perc.side if self.fin_giro else 0)), False, 1
                 return None
             self.extra += 1
             return ACTIONS.index((1, self.volver.pop(0))), False, 1
@@ -113,7 +124,7 @@ class RetrocesoCamino:
         búsqueda vieja y retrocedía más, alejándose de la cinta (simulador: era la causa principal de las vueltas
         que se perdían justo después del verde). Se reinicia el conductor normal con el lado donde se vio la cinta
         por última vez. No se toca si la maniobra de la V está activa."""
-        if not REINICIAR_CONDUCTOR or getattr(conductor, "activo", False):
+        if not self.reiniciar or getattr(conductor, "activo", False):
             return
         base = getattr(conductor, "base", conductor)
         if hasattr(base, "reiniciar") and hasattr(base, "lado"):
