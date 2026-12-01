@@ -110,6 +110,12 @@ M_ADELANTE = C.V * 0.88 * C.DT     # m por paso con PWM 110 (~0,88 de lo medido 
 M_ATRAS = C.V_REVERSA * 0.88 * C.DT
 
 
+# (01/12/2026 ~18:55, laptop) ACTIVA la V forzada K del desktop: la usuaria pidió "forzar la curva, por más que se
+# corrija" (el carro llega torcido de la esquina, retrocede hasta la recta y se va a la izquierda). En el simulador
+# con llegada torcida: derecha 82 -> 91 %, izquierda 93 -> 96 %. Para volver: PARAMETROS = dict(PARAMETROS_V10).
+PARAMETROS_V10 = dict(PARAMETROS)
+PARAMETROS = dict(PARAMETROS_K)
+
 class ConductorBifurcacionDecidida:
     def __init__(self, base, **cambios):
         p = dict(PARAMETROS)
