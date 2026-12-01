@@ -43,10 +43,14 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
 PARAMETROS = dict(buscar_atras=33, reversa=14, giro_reversa=1, avance_min=0, avance=15, cortar=1, ventana=42,
                   busca=3, busca_atras=13, memoria=1, umbral=0.378, comprometido=1, atras_recto=0,
-                  acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=0, acercar_der=0)
+                  acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=0, acercar_der=0,
+                  buscar_atras_der=-1, reversa_der=-1, avance_der=-1)
 # (01/12/2026 ~15:10, laptop, optimizar_v.py con la V MEDIDA: aviso 3-9 cm después de la división y para; 160 x 200
 #   vueltas + 1000 nuevas) sobre la v2: reversa 11 -> 14, avance_min 1 -> 0, cortar 0 -> 1, umbral 0,36 -> 0,378:
 #   derecha 71,5 -> 90,6 %, izquierda 98,7 -> 99,1 %, completa 98,9 -> 99,6 %.
+# buscar_atras_der / reversa_der / avance_der (01/12/2026, desktop): si son >= 0, reemplazan a buscar_atras / reversa /
+#   avance cuando la rama pedida es la DERECHA (el carro gira más débil a la derecha: con reversa y avance distintos por
+#   lado se arma una vuelta de 3 puntos propia para la derecha). -1 = igual que la izquierda (como antes).
 # (01/12/2026 ~14:40) V MEDIDA por la usuaria: el amarillo (7 cm de largo) termina 14 cm antes de la división y el
 #   sensor de color va 24 cm detrás: al contarlo, los sensores de cinta ya están ~6-8 cm DENTRO de la V. La v3
 #   (acercar 31 cm) daba derecha 3 % (en la pista: siempre a la izquierda). Vuelve la v2 original (acercar_cm = 0),
@@ -54,7 +58,7 @@ PARAMETROS = dict(buscar_atras=33, reversa=14, giro_reversa=1, avance_min=0, ava
 PARAMETROS_V3 = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=50,
                      busca=1, busca_atras=13, memoria=1, umbral=0.331, comprometido=1, atras_recto=0,
                      acercar_cm=31, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=7,
-                     acercar_der=0)
+                     acercar_der=0, buscar_atras_der=-1, reversa_der=-1, avance_der=-1)
 # (01/12/2026 ~14:10, laptop, optimizar_v.py: 160 V x 200 vueltas + 1000 nuevas, aviso 20-32 cm y para) umbral 0,351 ->
 #   0,331, ventana 42 -> 50, atras_extra_der 8 -> 7: derecha 56 -> 62 %, izquierda 99,6 %, completa 99,7 %.
 #   Comprometerse antes en la derecha (acercar_der 8-20) EMPEORA (30-48 %): queda apagado.
@@ -105,6 +109,11 @@ class ConductorBifurcacionDecidida:
     @property
     def activo(self):
         return self.fase is not None
+
+    def _lado(self, k):
+        """El valor de k para la rama pedida: k_der si la rama es la derecha y k_der >= 0."""
+        v = getattr(self, k + "_der", -1)
+        return v if (self.lado < 0 and v >= 0) else getattr(self, k)
 
     def _cambiar(self, fase):
         self.fase = fase; self.n_fase = 1
@@ -165,12 +174,12 @@ class ConductorBifurcacionDecidida:
                 self._terminar()
                 return self.base(perc)
         if self.fase == "buscar_atras":             # 0) en el hueco de la V: atrás recto hasta verla
-            if not perc.is_lost or self.n_fase > self.buscar_atras:
+            if not perc.is_lost or self.n_fase > self._lado("buscar_atras"):
                 self._cambiar("reversa")
             else:
                 return ATRAS[0]
         if self.fase == "reversa":                  # 1) nariz hacia el lado pedido
-            if self.n_fase > self.reversa:
+            if self.n_fase > self._lado("reversa"):
                 self._cambiar("atras_recto")
             else:
                 return ATRAS[-lado if self.giro_reversa else 0]
@@ -181,7 +190,7 @@ class ConductorBifurcacionDecidida:
                 return ATRAS[0]
         if self.fase == "avance":                   # 2) entrar apuntando a la rama pedida
             en_borde = afuera < self.umbral <= adentro
-            if self.n_fase > self.avance or (self.cortar and self.n_fase > self.avance_min and en_borde):
+            if self.n_fase > self._lado("avance") or (self.cortar and self.n_fase > self.avance_min and en_borde):
                 self._cambiar("borde")
             else:
                 return ADELANTE[lado]

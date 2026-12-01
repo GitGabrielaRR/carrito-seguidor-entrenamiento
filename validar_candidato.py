@@ -1,6 +1,6 @@
 """Valida un candidato (JSON con sus parámetros) contra el ACTUAL. Uso: py validar_candidato.py archivo.json
-Siempre en el procesador (sim_realista.py, la referencia) en el simulador de la laptop, con la V REAL (aviso a 26 cm, para al
-ver el amarillo, maniobra v3) y con/sin un verde (RetrocesoVerde) en un momento al azar."""
+Siempre en el procesador (sim_realista.py, la referencia) en el simulador de la laptop, con la V REAL (aviso 3-9 cm después de la
+división, para al ver el amarillo) y con/sin un verde (RetrocesoVerde) en un momento al azar."""
 import json, os, sys, random
 from multiprocessing import Pool
 AQUI = os.path.dirname(os.path.abspath(__file__))
@@ -18,7 +18,8 @@ CASOS = {"ACTUAL": ACT, "CANDIDATO (como se entrenó)": A, "CANDIDATO con inerci
 
 def uno(a):
     nom, s, verde, duro = a
-    S.FRENO = 0.6; S.ANTICIPO_V = 0.26; S.PARAR_AVISO = True
+    # (01/12 ~15:00, desktop) V MEDIDA: el aviso llega con los sensores 3-9 cm DESPUÉS de la división (antes 0,26 antes)
+    S.FRENO = 0.6; S.ANTICIPO = (-0.09, -0.03); S.ANTICIPO_V = None; S.PARAR_AVISO = True
     S.BIF_PARAMS = BIF if nom.startswith("CANDIDATO") else {}
     p = dict(CASOS[nom]); eg = int(p.pop("espera_giro", 2))
     v = (random.Random(s).randint(100, 700), P.RetrocesoVerde) if verde else None

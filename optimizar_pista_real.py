@@ -95,16 +95,21 @@ ESPACIO = dict(
 # ---------------------------------------------------------------- la pista
 def pista_real(rng):
     from probar_predictivo import Constructor
-    C.BIF_ANGULO_GRADOS = 90
-    C.BIF_ANCHO_MIN, C.BIF_ANCHO_MAX = 0.14, 0.18
-    C.BIF_LARGO_MIN, C.BIF_LARGO_MAX = 0.27, 0.33
+    # (01/12/2026 ~15:00, desktop) V MEDIDA por la usuaria (TAREA_DESKTOP "PRIORIDAD AHORA"): tramos inclinados de
+    # ~12 cm a ~42° del tronco (V de 84°), lados paralelos de 30 cm separados 16 cm (centro a centro). Con ancho 0,16 y
+    # 42°: (0,16 / 2) / sin(42°) = 0,120 m de tramo inclinado. Antes: 90°, 14-18 cm, 27-33 cm.
+    C.BIF_ANGULO_GRADOS = 84
+    C.BIF_ANCHO_MIN, C.BIF_ANCHO_MAX = 0.15, 0.17
+    C.BIF_LARGO_MIN, C.BIF_LARGO_MAX = 0.28, 0.32
     u = lambda x: x * rng.uniform(0.9, 1.1)
     D = -1                                     # esquinas a la derecha (sentido horario)
     k = Constructor(rng)
     k.recta(u(0.64))                           # arriba (con el rojo)
     for largo in (0.64, 0.64, 0.68, 0.80, 0.72):   # diag. arriba-der, derecha, diag. abajo-der, abajo, diag. abajo-izq
         k.esquina(45, D).recta(u(largo))
-    k.esquina(45, D).recta(u(0.14))            # lado izquierdo: tronco, V (con 0,10 de tronco adentro), salida
+    # lado izquierdo: tronco RECTO de ~0,30 m antes de la división (0,22 aquí + 0,10 que pone bifurcacion()), V, salida.
+    # (antes 0,14 + 0,10 = 0,24 m)
+    k.esquina(45, D).recta(u(0.22))
     k.bifurcacion(fin=u(0.22))
     k.esquina(45, D).recta(u(0.58))            # diag. arriba-izq
     k.esquina(45, D).recta(u(0.60))            # otra vez arriba: fin

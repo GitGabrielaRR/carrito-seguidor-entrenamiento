@@ -47,7 +47,8 @@ PARAMS = ["u_e", "kd", "umbral", "pasos_agudo", "pasos_tope", "busqueda", "hueco
 # van con el prefijo "bif_" (p. ej. "bif_reversa"); los que falten usan PARAMETROS.
 BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance", "cortar", "ventana", "busca",
               "busca_atras", "memoria", "umbral", "comprometido", "atras_recto", "acercar_cm", "volver", "volver_extra",
-              "entrar", "entrar_der"]
+              "entrar", "entrar_der", "atras_extra", "atras_extra_der", "acercar_der", "buscar_atras_der", "reversa_der",
+              "avance_der"]
 assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 3 * MAXB           # enteros por semilla (enum SI_*)
@@ -312,6 +313,7 @@ CONFIGS = {   # verificar con la V como antes y con la V real (aviso a 26 cm o s
     "aviso 15 cm, sin parar (como antes)": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=None, PARAR_AVISO=False),
     "V real: aviso 0,26 m y para": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=0.26, PARAR_AVISO=True),
     "aviso sorteado 0,20-0,32 m y para": dict(FRENO=0.6, ANTICIPO=(0.20, 0.32), ANTICIPO_V=None, PARAR_AVISO=True),
+    "V medida: aviso -0,09..-0,03 m y para": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True),
 }
 
 
@@ -329,6 +331,12 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
         c["bif_volver"] = i % 2
         if i % 4 == 3:
             c["bif_acercar_cm"] = 0
+        if i % 3 == 0:                    # v2 con los parámetros nuevos (atras_extra, por lado)
+            c.update(bif_acercar_cm=0, bif_atras_extra=rng.randint(0, 8), bif_atras_extra_der=rng.randint(0, 14),
+                     bif_reversa_der=rng.randint(-1, 16), bif_avance_der=rng.randint(-1, 22),
+                     bif_buscar_atras_der=rng.randint(-1, 45), bif_acercar_der=0)
+        elif i % 3 == 1:
+            c.update(bif_acercar_der=rng.randint(0, 20), bif_atras_extra_der=rng.randint(0, 14))
     todo_ok = True
     with Pool(procesos or os.cpu_count()) as pool:
         for nom_cfg, cfg in CONFIGS.items():

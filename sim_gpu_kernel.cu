@@ -335,7 +335,8 @@ enum { F_NADA = 0, F_BUSCAR_ATRAS, F_REVERSA, F_ATRAS_RECTO, F_AVANCE, F_BORDE, 
 // parámetros de la maniobra (bifurcacion_decidida.PARAMETROS), uno por candidato; orden = sim_gpu.BIF_PARAMS
 enum { B_BUSCAR_ATRAS, B_REVERSA, B_GIRO_REVERSA, B_AVANCE_MIN, B_AVANCE, B_CORTAR, B_VENTANA, B_BUSCA, B_BUSCA_ATRAS,
        B_MEMORIA, B_UMBRAL, B_COMPROMETIDO, B_ATRAS_RECTO, B_ACERCAR_CM, B_VOLVER, B_VOLVER_EXTRA, B_ENTRAR,
-       B_ENTRAR_DER, NBP };
+       B_ENTRAR_DER, B_ATRAS_EXTRA, B_ATRAS_EXTRA_DER, B_ACERCAR_DER, B_BUSCAR_ATRAS_DER, B_REVERSA_DER,
+       B_AVANCE_DER, NBP };
 
 #define CAMINO_MAX 384
 #define PLAN_MAX 768
@@ -347,11 +348,17 @@ struct Bif {
     int n_camino;                     // acciones desde la última lectura con cinta (solo si volver)
     int n_plan, i_plan;               // regreso al último negro
     int desborde;                     // 1 si camino/plan no cupieron (la vuelta no sería igual a Python)
+    int n_extra;                      // atras_extra: pasos atrás que faltan para ganar ángulo
     signed char camino[CAMINO_MAX];
     signed char plan[PLAN_MAX];
 };
 
 __device__ __forceinline__ void bif_cambiar(Bif* b, int fase) { b->fase = fase; b->n_fase = 1; }
+
+// _lado(k): k_der si la rama pedida es la derecha y k_der >= 0
+__device__ __forceinline__ double bif_lado(const Bif* b, int k, int k_der) {
+    return (b->lado < 0 && b->p[k_der] >= 0) ? b->p[k_der] : b->p[k];
+}
 
 __device__ void bif_terminar(Bif* b, Pred* c) {
     b->fase = F_NADA;
@@ -387,7 +394,8 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
     double adentro = lado > 0 ? pc->r : pc->l;
 
     if (b->fase == F_ACERCAR) {                 // v3) el conductor normal hasta llegar a la V
-        if (b->recorrido >= b->p[B_ACERCAR_CM] / 100) { bif_cambiar(b, F_ENTRAR); b->n = 0; }
+        double meta = (lado < 0 && b->p[B_ACERCAR_DER] != 0) ? b->p[B_ACERCAR_DER] : b->p[B_ACERCAR_CM];
+        if (b->recorrido >= meta / 100) { bif_cambiar(b, F_ENTRAR); b->n = 0; }
         else return pred_call(c, pc);
     }
     if (b->fase == F_ENTRAR) {                  // v3) girar al tope hacia la rama pedida
@@ -400,11 +408,11 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
         else { bif_terminar(b, c); return pred_call(c, pc); }
     }
     if (b->fase == F_BUSCAR_ATRAS) {
-        if (!pc->is_lost || b->n_fase > b->p[B_BUSCAR_ATRAS]) bif_cambiar(b, F_REVERSA);
+        if (!pc->is_lost || b->n_fase > bif_lado(b, B_BUSCAR_ATRAS, B_BUSCAR_ATRAS_DER)) bif_cambiar(b, F_REVERSA);
         else return ATR(0);
     }
     if (b->fase == F_REVERSA) {
-        if (b->n_fase > b->p[B_REVERSA]) bif_cambiar(b, F_ATRAS_RECTO);
+        if (b->n_fase > bif_lado(b, B_REVERSA, B_REVERSA_DER)) bif_cambiar(b, F_ATRAS_RECTO);
         else return ATR(b->p[B_GIRO_REVERSA] != 0 ? -lado : 0);
     }
     if (b->fase == F_ATRAS_RECTO) {
@@ -413,7 +421,7 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
     }
     if (b->fase == F_AVANCE) {
         int en_borde = afuera < b->p[B_UMBRAL] && b->p[B_UMBRAL] <= adentro;
-        if (b->n_fase > b->p[B_AVANCE] || (b->p[B_CORTAR] != 0 && b->n_fase > b->p[B_AVANCE_MIN] && en_borde))
+        if (b->n_fase > bif_lado(b, B_AVANCE, B_AVANCE_DER) || (b->p[B_CORTAR] != 0 && b->n_fase > b->p[B_AVANCE_MIN] && en_borde))
             bif_cambiar(b, F_BORDE);
         else return ADEL(lado);
     }
@@ -421,6 +429,10 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
         if (b->n >= b->p[B_VENTANA] && !pc->is_lost) {
             bif_terminar(b, c);
             return pred_call(c, pc);
+        }
+        if (b->n_extra > 0) {                       // atras_extra: terminar de ganar ángulo aunque no la vea
+            b->n_extra -= 1;
+            return ATR(-lado);
         }
         if (pc->is_lost && b->p[B_VOLVER] != 0 && b->n_camino > 0 && !b->perdido) {
             bif_armar_regreso(b); bif_cambiar(b, F_VOLVER);   // v3: volver al último negro
@@ -436,6 +448,8 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
             bif_terminar(b, c);
             return pred_call(c, pc);
         }
+        if (b->perdido > b->p[B_BUSCA])            // la reencontró retrocediendo: ganar ángulo antes de avanzar
+            b->n_extra = (int)(b->p[B_ATRAS_EXTRA] + (lado < 0 ? b->p[B_ATRAS_EXTRA_DER] : 0.0));
         b->perdido = 0;
         int giro;
         if (afuera >= b->p[B_UMBRAL]) giro = lado;
@@ -462,7 +476,7 @@ __device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
 
 __device__ void bif_avisar(Bif* b, int lado) {
     b->lado = lado; b->fase = b->p[B_ACERCAR_CM] != 0 ? F_ACERCAR : F_BUSCAR_ATRAS; b->n = 0; b->n_fase = 0;
-    b->ultimo = lado; b->perdido = 0; b->n_camino = 0; b->n_plan = 0; b->i_plan = 0; b->recorrido = 0.0;
+    b->ultimo = lado; b->perdido = 0; b->n_camino = 0; b->n_plan = 0; b->i_plan = 0; b->recorrido = 0.0; b->n_extra = 0;
 }
 
 // ------------------------------------------------------------------ datos de cada semilla
@@ -571,6 +585,7 @@ extern "C" __global__ void correr_vueltas(
     Pred pol; pol.p = params + cand * NPAR; pred_reiniciar(&pol);
     Bif bif; bif.p = bparams + cand * NBP; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0;
     bif.perdido = 0; bif.recorrido = 0.0; bif.n_camino = 0; bif.n_plan = 0; bif.i_plan = 0; bif.desborde = 0;
+    bif.n_extra = 0;
 
     int bif_avisada[MAXB], bif_tomada[MAXB];
     for (int k = 0; k < MAXB; k++) { bif_avisada[k] = 0; bif_tomada[k] = 0; }

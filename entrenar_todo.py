@@ -36,9 +36,10 @@ import config_carro as C  # noqa: E402
 import optimizar_pista_real as O  # noqa: E402
 import sim_realista as S  # noqa: E402
 
-# La V como en la pista real (TAREA_DESKTOP.md §4): el amarillo se ve con los sensores 0,20-0,32 m antes de la V
-# (sorteado por semilla; en la pista ~0,26) y el carro PARA al verlo (la Pi pregunta la rama).
-SIM = dict(FRENO=0.6, ANTICIPO=(0.20, 0.32), ANTICIPO_V=None, PARAR_AVISO=True)
+# La V como en la pista real: (01/12 ~14:50, V MEDIDA, TAREA_DESKTOP "PRIORIDAD AHORA") al contar el amarillo los
+# sensores de cinta ya están 3-9 cm DESPUÉS de la división (aviso negativo, sorteado por semilla) y el carro PARA (la Pi
+# pregunta la rama). Antes se suponía 0,20-0,32 m antes (era un dato falso).
+SIM = dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True)
 _BIF_ANTICIPO_DEF = C.BIF_ANTICIPO
 
 
