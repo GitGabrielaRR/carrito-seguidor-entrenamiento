@@ -4,6 +4,63 @@
 
 ---
 
+## 01/12/2026 ~18:45: V FORZADA (TAREA v13, punto 1). Candidato `PARAMETROS_K`, NO activo: DECIDE LA LAPTOP. El verde, en curso
+
+**La Pi sigue igual** (D2 + V v10). Nuevo en `bifurcacion_decidida.py`: **`PARAMETROS_K`** (no activo).
+
+### 1. La falla de la pista reproducida en el simulador
+
+- `pista_real`: la esquina de 45° a la derecha queda a **0,40 m** de la división (foto de la entrada; antes 0,33 m).
+- `sim_realista.GIRO_AVISO` / `CORRIDO_AVISO` (apagados por defecto): al avisar la V, el carro se tuerce (girando alrededor
+  de los sensores) y se corre de lado; `llegada` ahora trae el **ángulo de llegada** respecto del tronco. GPU igual.
+- Llegando "normal" el carro ya viene **~+9°** (nariz a la izquierda: sale de la esquina a la derecha sin terminar de
+  girar). Con la v10, la derecha según cómo llega (4000 vueltas cada una, simulador recalibrado):
+
+| Nariz a la izquierda / corrimiento | 0° | +10° | +20° | +25° |
+| --- | --- | --- | --- | --- |
+| centrado | 90 % | 87 % | 76 % | **71 %** |
+| 2 cm a la izquierda | 78 % | 76 % | 58 % | **51 %** |
+
+  Es lo que describe la usuaria: llega inclinado de la curva y se va a la izquierda.
+
+### 2. Maniobra forzada (Python + GPU; por defecto apagado = v10 igual)
+
+- **`reversa_max_cm`**: tope de lo que la maniobra retrocede (odometría desde el aviso). Al llegar, deja de retroceder y
+  pasa a girar al tope hacia la rama; la búsqueda del borde ya no retrocede (sigue adelante hacia la rama).
+- **`ventana_ad`**: la ventana cuenta solo los pasos adelante (la #19 la gastó en reversas).
+- `--verificar`: 36.000/36.000 vueltas idénticas GPU = procesador (incluida la llegada torcida). `verificar_funciones.py`:
+  TODO OK.
+
+### 3. Entrenamiento K (`resultados_desktop/<fecha>_K_V_forzada/`)
+
+Solo la V (D2 congelado), `comprometido` fijo en 1, llegada torcida −10° a +25° y ±3 cm, puntaje = la peor rama por
+ángulo de llegada, con las barandas dentro/fuera de la V. Ganador `PARAMETROS_K`: `reversa` 14 → **3** (y `reversa_der`
+**12**), **`reversa_max_cm` 20**, **`cortar` 0** (fuerza el giro sin cortar), `avance_min` 2, `avance` 16 / `avance_der`
+11, `atras_tronco` 4 / `atras_tronco_der` 11, `atras_extra_der` 2 → 8, `busca` 5, `busca_atras` 18, `buscar_atras` 33 /
+`buscar_atras_der` 4.
+
+GPU, mismas vueltas (rama izq / der, completa):
+
+| Llegada | v10 | **K** |
+| --- | --- | --- |
+| +25°, centrado | 96,6 / **70,9 %**, 91,4 % | 96,4 / **92,1 %**, 91,4 % |
+| +25°, 2 cm a la izquierda | 96,6 / **51,2 %**, 92,0 % | 96,0 / **80,3 %**, 91,3 % |
+| −10°, 2 cm a la izquierda | **68,2** / 74,6 %, 80,0 % | **95,1** / 89,7 %, 85,1 % |
+| sin torcer (20.000 vueltas) | 94,4 / 90,3 %, 90,92 % | **96,2 / 94,1 %**, 90,60 % |
+| torcido −10..25 y ±3 cm (20.000) | 92,8 / **81,7 %**, 89,89 % | **95,6 / 90,7 %**, 89,97 % |
+| duro, torcido (10.000) | 84,7 / 72,1 %, 78,71 % | 88,1 / 83,3 %, 77,84 % ❌ |
+
+Dentro / fuera de la V: atascos dentro 0,092 → 0,057, pasos atrás dentro 28,1 → 26,6, fuera igual (reversas 16+ fuera
+0,26 → 0,24 %). **Qué empeora:** completa en el duro −0,7 a −0,9 puntos; sin torcer −0,3. **Meta (derecha ≥ 95 %, izquierda
+≥ 98 % llegando torcido) no alcanzada** (91 / 96 %), pero la derecha llegando torcida sube de 82 a 91 %.
+
+**Recomendación:** probar `PARAMETROS_K` en la pista pidiendo la derecha (`PARAMETROS = dict(PARAMETROS_K)` en
+`bifurcacion_decidida.py`). **Falta** `validar_candidato.py` en el procesador (lo corro ahora y lo agrego). Decide la laptop.
+
+### 4. Verde (TAREA v13, punto 2): en curso (otra sesión del desktop). No está en este commit.
+
+---
+
 ## 01/12/2026 ~17:05: conductor J (menos atascos) listo para PRUEBA A/B, NO activado. ESPERA_GIRO y pausa probados
 
 **La Pi sigue igual (v11, conductor D2).** Nuevo en `conductor_predictivo.VARIANTES`: **`"predictivo J27"`** (no activo).

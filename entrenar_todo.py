@@ -39,7 +39,8 @@ import sim_realista as S  # noqa: E402
 # La V como en la pista real: (01/12 ~14:50, V MEDIDA, TAREA_DESKTOP "PRIORIDAD AHORA") al contar el amarillo los
 # sensores de cinta ya están 3-9 cm DESPUÉS de la división (aviso negativo, sorteado por semilla) y el carro PARA (la Pi
 # pregunta la rama). Antes se suponía 0,20-0,32 m antes (era un dato falso).
-SIM = dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False)
+SIM = dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False,
+           GIRO_AVISO=None, CORRIDO_AVISO=None)
 _BIF_ANTICIPO_DEF = C.BIF_ANTICIPO
 
 
@@ -68,7 +69,7 @@ ESPACIO_V2 = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_rev
                   atras_extra=("ent", 0, 8), atras_extra_der=("ent", 0, 14), comprometido=("ent", 0, 1),
                   memoria=("ent", 0, 1), buscar_atras_der=("ent", -1, 45), reversa_der=("ent", -1, 20),
                   avance_der=("ent", -1, 22), atras_tronco=("ent", 0, 20), atras_tronco_der=("ent", -1, 20),
-                  atras_tronco_dos=("ent", 0, 10))
+                  atras_tronco_dos=("ent", 0, 10), reversa_max_cm=("ent", 0, 25), ventana_ad=("ent", 0, 1))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
 #   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
@@ -117,6 +118,21 @@ def rama_por_profundidad(res):
     return {k: v[0] / v[1] for k, v in c.items() if v[1] >= 5}
 
 
+ANG_CORTES = (0, 150)    # ángulo de llegada (décimas de grado, + = nariz a la izquierda): < 0°, 0-15°, >= 15°
+
+
+def rama_por_angulo(res):
+    """Aciertos por lado y por ángulo de llegada a la V (sim_realista: llegada[3])."""
+    c = {}
+    for r in res:
+        for (p_, t), lleg in zip(r["bif"], r.get("llegada", [])):
+            if lleg[0] < 0 or len(lleg) < 4:
+                continue
+            z = 0 if lleg[3] < ANG_CORTES[0] else (1 if lleg[3] < ANG_CORTES[1] else 2)
+            n = c.setdefault((z, p_), [0, 0]); n[0] += t == p_; n[1] += 1
+    return {k: v[0] / v[1] for k, v in c.items() if v[1] >= 5}
+
+
 def dentro_fuera(res):
     """Métricas FUERA de la maniobra de la V (la conducción normal) y DENTRO (sim_realista: *_man)."""
     n = len(res)
@@ -136,6 +152,8 @@ def resumir(res):
     out["atascos_min"] = sum(r["atascos"] for r in res) / max(1e-9, P * C.DT / 60)
     for (z, p_), v in rama_por_profundidad(res).items():
         out[f"{'izq' if p_ == 1 else 'der'}_prof{z}"] = v
+    for (z, p_), v in rama_por_angulo(res).items():
+        out[f"{'izq' if p_ == 1 else 'der'}_ang{z}"] = v
     out["rama_izq"], out["rama_der"] = rama_lados(res)
     frac, fb = rama_por_estado(res)
     for e in ("A", "B"):
@@ -174,7 +192,8 @@ def puntaje(res, pesos=None):
         # maniobra (conducción normal) ni más atascos ni más reversas largas; DENTRO ni más reversa ni más atascos.
         izq, der = rama_lados(res)
         comp = sum(r["ok"] for r in res) / n
-        peor = min([izq, der] + list(rama_por_profundidad(res).values()))
+        bins = rama_por_angulo(res) if p.get("bins") == "angulo" else rama_por_profundidad(res)
+        peor = min([izq, der] + list(bins.values()))
         s = peor - 3 * max(0.0, p["base"] - 0.005 - comp) - 3 * max(0.0, 0.98 - izq)
         if "base_df" in p:
             df, b = dentro_fuera(res), p["base_df"]
@@ -272,6 +291,11 @@ def linea_df(r):
         f"{r.get('rev_dentro', 0):.1f} | {r.get('pasos_dentro', 0):.1f} |")
 
 
+def linea_ang(r):
+    return (f"| {r.get('nombre', '')} | " + " | ".join(
+        f"{_pc(r.get(f'izq_ang{z}'))} / {_pc(r.get(f'der_ang{z}'))}" for z in (0, 1, 2)) + " |")
+
+
 def linea(r):
     return (f"| {r.get('nombre', '')} | {r['puntaje']} | {r['completa']:.1%} | {r['pasos']:.0f} | {r['reversa']:.0%} | "
             f"{r['rev_media']:.1f} | {r['rev_tope']:.1%} | {r['rev_cm_vuelta']:.0f} | {r['atascos']:.2f} | "
@@ -306,6 +330,10 @@ def main():
     ap.add_argument("--x-atascos", type=float, default=0.15, help="castigo extra por atasco por vuelta")
     ap.add_argument("--x-pausa", type=float, default=1.0, help="castigo por fracción de pasos en pausa de giro")
     ap.add_argument("--x-perdidas", type=float, default=1.0, help="castigo por pérdidas / pasos siguiendo")
+    ap.add_argument("--puntaje-min-angulo", action="store_true",
+                    help="como --puntaje-min-profundidad pero la peor rama por ÁNGULO de llegada a la V")
+    ap.add_argument("--giro-aviso", type=float, nargs=2, default=None, help="llegada torcida a la V, grados (+ = izq)")
+    ap.add_argument("--corrido-aviso", type=float, nargs=2, default=None, help="llegada corrida de lado, m (+ = izq)")
     ap.add_argument("--puntaje-min-profundidad", action="store_true",
                     help="puntaje = la peor de izq/der por profundidad de llegada, con barandas DENTRO/FUERA de la V")
     ap.add_argument("--barandas", action="store_true",
@@ -325,14 +353,18 @@ def main():
     if a.solo_v:
         a.entrenar_v = True
     ESPACIO["max_reversa"] = ("ent", ESPACIO["max_reversa"][1], a.tope_reversa)
-    cfg = dict(SIM, ANTICIPO=tuple(a.anticipo), PARAR_AVISO=not a.no_parar)
+    cfg = dict(SIM, ANTICIPO=tuple(a.anticipo), PARAR_AVISO=not a.no_parar,
+               GIRO_AVISO=tuple(a.giro_aviso) if a.giro_aviso else None,
+               CORRIDO_AVISO=tuple(a.corrido_aviso) if a.corrido_aviso else None)
     poner_sim(cfg)
     if a.v2:
         fijos.update(bif_acercar_cm=0, bif_volver=0)
     if a.puntaje_min_rama:
         pesos["modo"] = "min_rama"
-    if a.puntaje_min_profundidad:
+    if a.puntaje_min_profundidad or a.puntaje_min_angulo:
         pesos["modo"] = "min_profundidad"
+        if a.puntaje_min_angulo:
+            pesos["bins"] = "angulo"
         a.puntaje_min_rama = True
     if a.puntaje_conductor:
         pesos.update(modo="conductor", x_atascos=a.x_atascos, x_pausa=a.x_pausa, x_perdidas=a.x_perdidas)
@@ -496,6 +528,8 @@ def main():
            "| Conductor | Izq/der < 8 cm | Izq/der 8-14 cm | Izq/der >= 14 cm | Atascos fuera | Rev 16+ fuera | "
            "Atascos dentro | Pasos atrás dentro | Pasos dentro |",
            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"] + [linea_df(r) for r in rv] + \
+          ["", "## Simulador normal: rama izq / der por ÁNGULO de llegada a la V (+ = nariz a la izquierda)", "",
+           "| Conductor | < 0° | 0-15° | >= 15° |", "| --- | --- | --- | --- |"] + [linea_ang(r) for r in rv] + \
           ["", "## Simulador duro (más golpes, reflejos, vibración y pegues)", ""] + enc + \
           [linea(dict(r["duro"], nombre=r["nombre"])) for r in rv] + \
           ["", f"## Con verde (procesador, {nv} vueltas: retroceder 3 s en un momento al azar)", ""] + enc + \

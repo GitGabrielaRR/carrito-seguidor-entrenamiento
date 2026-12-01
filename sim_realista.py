@@ -73,6 +73,9 @@ ESPERA_GIRO = 3
 FRENO = 0.6      # fracción de la velocidad que queda en cada paso de freno (01/12: calibrar con las reversas reales)
 ANTICIPO_V = None  # m: distancia sensores de cinta -> V cuando se ve el amarillo (pista real ~0,26; None = la de config)
 PAUSA_SOLO_LADO = False  # (01/12 ~16:20, prueba) True: la pausa de giro solo si las ruedas cambian de lado al cambiar de sentido
+GIRO_AVISO = None     # (01/12 ~18:00) (min, max) grados: al avisar la V, torcer el carro este ángulo (sorteado por semilla;
+                      # + = a la izquierda) girando alrededor de los sensores, como si llegara inclinado de la esquina
+CORRIDO_AVISO = None  # (min, max) m: y correrlo de lado (+ = a la izquierda). None = como antes
 PARAR_AVISO = False  # True: el carro se detiene al ver el amarillo (como la Pi, que pregunta la rama)
 LARGA = 31       # una reversa de más de estos pasos cuenta como 'larga'
 BIF_PARAMS = {}  # cambios a la maniobra de la V (bifurcacion_decidida.PARAMETROS)
@@ -129,25 +132,38 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
     cola = [(1, 0)] * f["retardo"]
     retro = None; t_fin = 0; lenta = False; v_info = dict(verde_off_max=0.0, verde_fin_perdida=None, verde_atras=0,
                                                          verde_salio=False, verde_activa=False)
+    # (01/12, desktop v14) verde: historial de las órdenes EJECUTADAS (sin pausas de giro) para retroceder por el camino
+    # (retroceso_camino.RetrocesoCamino) y medidas de la continuidad de la reversa. Con verde=None no se usa.
+    hist_verde = [] if verde is not None else None; verde_hecho = False; v_seg = 0
+    if verde is not None:
+        v_info.update(verde_t0=-1, verde_pasos=0, verde_seguidas_max=0, verde_adelante=0, verde_tramos=0,
+                      verde_fin_off=0.0)
     pre = 0; pendiente = False; d_ant = 0; g_ant = 0; a = ACTIONS.index((1, 0))
     v_real = 0.0; delta = 0.0; pegado = False; n_pegado = 0; d_cmd_ant = 0
     done = ok = False; t = 0; rev = 0; seguidas = 0; largas = 0; atascos = 0; eps = []
     ref_idx, ref_t = env.idx, 0
     perdidas = 0; seguir = 0; cruces = 0; e_prev = None; vis_prev = True
-    llegada = [(-1, 0, 0)] * len(env.tr.bifs)      # estado al avisar cada V (ver _llegada); -1 = no llegó
+    llegada = [(-1, 0, 0, 0)] * len(env.tr.bifs)   # estado al avisar cada V (ver _llegada); -1 = no llegó
+    th_tronco = [_rumbo_tronco(env.tr, i0) for i0, _, _ in env.tr.bifs]
+    giro_av, corrido_av = _torcedura(semilla)
     # (01/12 ~16:40, desktop) métricas DENTRO de la maniobra de la V (desde el aviso hasta que termina), para separar lo
     # que pasa en la V de la conducción normal. Solo miden: no cambian la vuelta.
     pasos_man = rev_man = n_rev_man = rev16_man = atascos_man = 0; ini_man = False
     pasos_pausa = 0                                 # (01/12 ~16:10) pasos en la pausa de giro: solo mide
     while not done:
         man = pol.activo                            # este paso lo decide la maniobra de la V
-        if verde is not None and t == verde[0]:
-            retro = verde[1](); t_fin = t + int(3.0 / C.DT); v_info["verde_activa"] = True
+        # verde[0]: el paso en que empieza, o una función (t, perc) -> True para empezar ahí (p. ej. recién perdida)
+        if verde is not None and not verde_hecho and (verde[0](t, env.perc) if callable(verde[0]) else t == verde[0]):
+            verde_hecho = True; fab = verde[1]
+            retro = fab(hist_verde[-120:]) if getattr(fab, "USA_HISTORIAL", False) else fab()
+            t_fin = t + int(3.0 / C.DT); v_info["verde_activa"] = True; v_info["verde_t0"] = t
         if not pre and not pendiente:
             if retro is not None:
                 rr = retro.paso(env.perc, t, tiempo_acabado=t >= t_fin)
                 if rr is None:
                     retro = None; lenta = False; v_info["verde_fin_perdida"] = env.perc.is_lost
+                    if hist_verde is not None:
+                        v_info["verde_fin_off"] = env.off
                     a = pol(env.perc)
                 else:
                     a, lenta, extra = rr; t_fin += extra
@@ -163,6 +179,15 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
                 pendiente = True
         else:
             cmd = (d_n, g_n); d_ant, g_ant = d_n, g_n; pendiente = False
+            if hist_verde is not None and d_n != 0:
+                hist_verde.append((d_n, g_n, bool(lenta and retro is not None)))
+        if hist_verde is not None and retro is not None:   # continuidad de la reversa del verde (órdenes)
+            v_info["verde_pasos"] += 1
+            if cmd[0] < 0:
+                v_seg += 1; v_info["verde_seguidas_max"] = max(v_info["verde_seguidas_max"], v_seg)
+                v_info["verde_tramos"] += v_seg == 1
+            elif cmd[0] > 0:
+                v_seg = 0; v_info["verde_adelante"] += 1
         cola.append(cmd); d, g = cola.pop(0)
         # dirección
         objetivo = g * (dmax if g >= 0 else dmax_der)
@@ -199,13 +224,16 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         for k, (i0, im, i1) in enumerate(env.tr.bifs):
             if not env.bif_avisada[k] and env.idx >= env.bif_aviso_idx[k]:
                 env.bif_avisada[k] = True; env.aviso_bif = env.bif_lado[k]
-                llegada[k] = _llegada(env.perc, env.rama, env.idx - i0)
+                llegada[k] = _llegada(env.perc, env.rama, env.idx - i0); k_av = k
             if env.bif_tomada[k] == 0 and env.idx >= im:
                 env.bif_tomada[k] = env.rama
         if env.aviso_bif is not None:
             pol.avisar(env.aviso_bif)
             if PARAR_AVISO:
                 v_real = 0.0                        # la Pi frena al contar el amarillo y pregunta la rama
+            if giro_av is not None:
+                _torcer(env, giro_av, corrido_av)
+            llegada[k_av] = llegada[k_av][:3] + (_angulo_decimas(env.th - th_tronco[k_av]),)
         # métricas
         atras = d < 0
         rev += atras
@@ -242,6 +270,39 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
                n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,
                **v_info)
     return res
+
+
+def _rumbo_tronco(tr, i0):
+    """Rumbo (rad) del tronco recto justo antes de la división i0."""
+    (x1, y1), (x2, y2) = tr.pts[i0 - 2], tr.pts[i0 - 1]
+    return math.atan2(float(y2 - y1), float(x2 - x1))
+
+
+def _torcedura(semilla):
+    """(giro en grados, corrido en m) de GIRO_AVISO / CORRIDO_AVISO para esta semilla, o (None, None)."""
+    if GIRO_AVISO is None and CORRIDO_AVISO is None:
+        return None, None
+    r = random.Random(semilla * 31 + 7)
+    g = r.uniform(*GIRO_AVISO) if GIRO_AVISO is not None else 0.0
+    c = r.uniform(*CORRIDO_AVISO) if CORRIDO_AVISO is not None else 0.0
+    return g, c
+
+
+def _torcer(env, giro, corrido):
+    """Gira el carro `giro` grados alrededor del punto de los sensores y lo corre `corrido` m de lado (+ = izquierda)."""
+    sx = env.x + C.SX * math.cos(env.th); sy = env.y + C.SX * math.sin(env.th)
+    th = env.th + math.radians(giro)
+    sx -= corrido * math.sin(th); sy += corrido * math.cos(th)
+    env.x = sx - C.SX * math.cos(th); env.y = sy - C.SX * math.sin(th); env.th = th
+
+
+def _angulo_decimas(d):
+    """Ángulo (rad) normalizado a (-180°, 180°], en décimas de grado enteras (+ = a la izquierda del tronco)."""
+    while d > math.pi:
+        d -= 2.0 * math.pi
+    while d <= -math.pi:
+        d += 2.0 * math.pi
+    return int(math.floor(math.degrees(d) * 10 + 0.5))
 
 
 def _llegada(perc, rama, pasos):

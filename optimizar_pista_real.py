@@ -107,9 +107,9 @@ def pista_real(rng):
     k.recta(u(0.64))                           # arriba (con el rojo)
     for largo in (0.64, 0.64, 0.68, 0.80, 0.72):   # diag. arriba-der, derecha, diag. abajo-der, abajo, diag. abajo-izq
         k.esquina(45, D).recta(u(largo))
-    # lado izquierdo: tronco RECTO de ~0,30 m antes de la división (0,22 aquí + 0,10 que pone bifurcacion()), V, salida.
-    # (antes 0,14 + 0,10 = 0,24 m)
-    k.esquina(45, D).recta(u(0.22))
+    # lado izquierdo: esquina de 45° a la DERECHA y tronco RECTO de ~0,40 m antes de la división (0,30 aquí + 0,10 que
+    # pone bifurcacion()), V, salida. (01/12 ~18:00: foto de la entrada a la V, "recta ~40 cm"; antes 0,22 + 0,10)
+    k.esquina(45, D).recta(u(0.30))
     k.bifurcacion(fin=u(0.22))
     k.esquina(45, D).recta(u(0.58))            # diag. arriba-izq
     k.esquina(45, D).recta(u(0.60))            # otra vez arriba: fin

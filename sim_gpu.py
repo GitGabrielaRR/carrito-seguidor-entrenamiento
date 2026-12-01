@@ -48,12 +48,13 @@ PARAMS = ["u_e", "kd", "umbral", "pasos_agudo", "pasos_tope", "busqueda", "hueco
 BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance", "cortar", "ventana", "busca",
               "busca_atras", "memoria", "umbral", "comprometido", "atras_recto", "acercar_cm", "volver", "volver_extra",
               "entrar", "entrar_der", "atras_extra", "atras_extra_der", "acercar_der", "buscar_atras_der", "reversa_der",
-              "avance_der", "atras_tronco", "atras_tronco_der", "atras_tronco_dos"]
+              "avance_der", "atras_tronco", "atras_tronco_der", "atras_tronco_dos",
+              "reversa_max_cm", "ventana_ad"]
 assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
-NSF = 30                     # reales por semilla (enum SF_*)
-NOUT = 20 + 4 * MAXB         # resultados por vuelta (enum O_*)
+NSF = 33 + MAXB              # reales por semilla (enum SF_*)
+NOUT = 20 + 5 * MAXB         # resultados por vuelta (enum O_*)
 MT_N = 624
 ESPERA_GIRO_DEF = 2          # como entrenar_todo._correr: p.pop("espera_giro", 2)
 
@@ -152,6 +153,9 @@ def preparar(semilla, rangos):
     sf = [v_ad, v_at, dmax, dmax_der, t_tope, t_centro, f["tau"], f["patina"], f["golpe"], f["golpe_grande"],
           f["pega"], f["friccion"], f["vibra"], f["corre"], f["calib"], f["brillo_min"], f["sig"], f["ruido"],
           fases[0], fases[1], largos[0], largos[1], env.x, env.y, env.th, env.off, pc.l, pc.r, pc.e, pc.e_prev]
+    giro, corrido = S._torcedura(semilla)              # llegada inclinada a la V (GIRO_AVISO / CORRIDO_AVISO)
+    sf += [giro or 0.0, corrido or 0.0, 0.0 if giro is None else 1.0]
+    sf += pad([S._rumbo_tronco(env.tr, i0) for i0, _, _ in env.tr.bifs])
     estados = []
     for g in (rng, env.rng):
         _, st, gn = g.getstate()
@@ -162,7 +166,7 @@ def preparar(semilla, rangos):
 
 def _config_sim():
     return dict(FRENO=S.FRENO, ANTICIPO=S.ANTICIPO, ANTICIPO_V=S.ANTICIPO_V, PARAR_AVISO=S.PARAR_AVISO,
-                PAUSA_SOLO_LADO=S.PAUSA_SOLO_LADO)
+                PAUSA_SOLO_LADO=S.PAUSA_SOLO_LADO, GIRO_AVISO=S.GIRO_AVISO, CORRIDO_AVISO=S.CORRIDO_AVISO)
 
 
 def _poner_config(cfg):
@@ -179,7 +183,7 @@ _cache = {}
 
 
 def _semillas(semillas, rangos, pool=None):
-    clave_r = (tuple(sorted(rangos.items())), S.ANTICIPO, S.ANTICIPO_V)
+    clave_r = (tuple(sorted(rangos.items())), S.ANTICIPO, S.ANTICIPO_V, S.GIRO_AVISO, S.CORRIDO_AVISO)
     faltan = [s for s in semillas if (s, clave_r) not in _cache]
     if faltan and len(_cache) + len(faltan) > 20000:
         _cache.clear()                           # vaciar ANTES de cargar (antes se vaciaba después y faltaban)
@@ -201,7 +205,7 @@ def _kernel():
         UMBRAL_PERDIDA=comun.UMBRAL_PERDIDA, UMBRAL_LADO=comun.UMBRAL_LADO, SX=C.SX, SY=C.SY, SY2=C.SY ** 2,
         MEDIO_ANCHO=C.ANCHO_LINEA / 2, DT=C.DT, DS=C.DS, LARGO_EJES=C.L, FRENO=S.FRENO, OFF_MAX=O.OFF_MAX_REAL,
         LOST_MAX=C.LOST_MAX, PASOS_MAX=C.PASOS_MAX, LARGA=S.LARGA, DEG2RAD=math.pi / 180.0, MAXB=MAXB,
-        PARAR_AVISO=int(bool(S.PARAR_AVISO)), PAUSA_SOLO_LADO=int(bool(S.PAUSA_SOLO_LADO)), M_ADELANTE=BD.M_ADELANTE, M_ATRAS=BD.M_ATRAS,
+        PI_=math.pi, RAD2DEG=180.0 / math.pi, PARAR_AVISO=int(bool(S.PARAR_AVISO)), PAUSA_SOLO_LADO=int(bool(S.PAUSA_SOLO_LADO)), M_ADELANTE=BD.M_ADELANTE, M_ATRAS=BD.M_ATRAS,
         RAZON_V3=BD.M_ATRAS / BD.M_ADELANTE, INV_RAZON_V3=1.0 / (BD.M_ATRAS / BD.M_ADELANTE))
     cab = "".join(f"#define {k} ({v!r})\n" for k, v in defs.items())
     if cab not in _kernels:
@@ -277,9 +281,9 @@ def a_dicts(fila, datos):
         res.append(dict(ok=bool(ok), avance=idx / d["si"][1], pasos=t, frev=rev / max(1, t), largas=largas,
                         atascos=atascos, perdidas=perdidas, seguir=seguir, cruces=cruces, rama=rama,
                         n_bif=nb, bif=list(zip(lados, (int(x) for x in o[14:14 + nb]))),
-                        llegada=[tuple(int(x) for x in o[14 + MAXB + 3 * k:14 + MAXB + 3 * k + 3]) for k in range(nb)],
+                        llegada=[tuple(int(x) for x in o[14 + MAXB + 4 * k:14 + MAXB + 4 * k + 4]) for k in range(nb)],
                         **dict(zip(("pasos_man", "rev_man", "n_rev_man", "rev16_man", "atascos_man", "pasos_pausa"),
-                                   (int(x) for x in o[14 + 4 * MAXB:20 + 4 * MAXB]))),
+                                   (int(x) for x in o[14 + 5 * MAXB:20 + 5 * MAXB]))),
                         n_rev=n_rev, pasos_rev=pasos_rev, rev16=rev16,
                         rev_cm=pasos_rev * C.DT * d["v_at"] * 100))
     return res
@@ -315,12 +319,15 @@ def _cpu_job(args):
 CAMPOS = ["ok", "avance", "pasos", "frev", "largas", "atascos", "perdidas", "seguir", "cruces", "rama", "n_rev",
           "pasos_rev", "rev16", "bif", "llegada", "pasos_man", "rev_man", "n_rev_man", "rev16_man", "atascos_man", "pasos_pausa"]
 CONFIGS = {   # verificar con la V como antes y con la V real (aviso a 26 cm o sorteado, el carro para al avisar)
-    "aviso 15 cm, sin parar (como antes)": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=None, PARAR_AVISO=False, PAUSA_SOLO_LADO=False),
-    "V real: aviso 0,26 m y para": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=0.26, PARAR_AVISO=True, PAUSA_SOLO_LADO=False),
-    "aviso sorteado 0,20-0,32 m y para": dict(FRENO=0.6, ANTICIPO=(0.20, 0.32), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False),
-    "V medida: aviso -0,09..-0,03 m y para": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False),
+    "aviso 15 cm, sin parar (como antes)": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=None, PARAR_AVISO=False, PAUSA_SOLO_LADO=False, GIRO_AVISO=None, CORRIDO_AVISO=None),
+    "V real: aviso 0,26 m y para": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=0.26, PARAR_AVISO=True, PAUSA_SOLO_LADO=False, GIRO_AVISO=None, CORRIDO_AVISO=None),
+    "aviso sorteado 0,20-0,32 m y para": dict(FRENO=0.6, ANTICIPO=(0.20, 0.32), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False, GIRO_AVISO=None, CORRIDO_AVISO=None),
+    "V medida: aviso -0,09..-0,03 m y para": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None, PARAR_AVISO=True, PAUSA_SOLO_LADO=False, GIRO_AVISO=None, CORRIDO_AVISO=None),
+    "V medida + llegada inclinada ±25° y corrida ±3 cm": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None,
+                                                             PARAR_AVISO=True, PAUSA_SOLO_LADO=False,
+                                                             GIRO_AVISO=(-25.0, 25.0), CORRIDO_AVISO=(-0.03, 0.03)),
     "V medida + pausa solo si las ruedas cambian de lado": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None,
-                                                               PARAR_AVISO=True, PAUSA_SOLO_LADO=True),
+                                                               PARAR_AVISO=True, PAUSA_SOLO_LADO=True, GIRO_AVISO=None, CORRIDO_AVISO=None),
 }
 
 
@@ -341,6 +348,8 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
         if i % 3 == 0:                    # v2 con los parámetros nuevos (atras_extra, por lado, atras_tronco)
             c.update(bif_atras_tronco=rng.randint(0, 20), bif_atras_tronco_der=rng.randint(-1, 20),
                      bif_atras_tronco_dos=rng.randint(0, 10))
+            c.update(bif_reversa_max_cm=rng.choice([0, rng.randint(2, 25)]), bif_ventana_ad=rng.randint(0, 1),
+                     bif_cortar=rng.randint(0, 1), bif_avance_min=rng.randint(0, 20))
             c.update(bif_acercar_cm=0, bif_atras_extra=rng.randint(0, 8), bif_atras_extra_der=rng.randint(0, 14),
                      bif_reversa_der=rng.randint(-1, 16), bif_avance_der=rng.randint(-1, 22),
                      bif_buscar_atras_der=rng.randint(-1, 45), bif_acercar_der=0)
