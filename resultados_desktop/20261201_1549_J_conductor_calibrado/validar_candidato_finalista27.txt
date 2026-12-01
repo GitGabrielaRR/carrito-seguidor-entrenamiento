@@ -1,0 +1,10 @@
+V del candidato (bif_): la de bifurcacion_decidida.PARAMETROS
+normal    ACTUAL                          completa 92.1% pasos 1846 rev 37% 16+ 1.7% cm/v 621 atascos 5.85 cruces 1.4 izq 95% der 88%
+normal    CANDIDATO (como se entrenó)     completa 94.3% pasos 1783 rev 36% 16+ 1.8% cm/v 594 atascos 4.55 cruces 1.5 izq 97% der 89%
+normal    CANDIDATO con inercia 0 (como en la Pi) completa 94.3% pasos 1783 rev 36% 16+ 1.8% cm/v 594 atascos 4.55 cruces 1.5 izq 97% der 89%
+con verde ACTUAL                          completa 90.6% pasos 1943 rev 38% 16+ 3.5% cm/v 673 atascos 7.02 cruces 1.7 izq 95% der 87%
+con verde CANDIDATO (como se entrenó)     completa 92.3% pasos 1875 rev 38% 16+ 3.7% cm/v 645 atascos 5.64 cruces 1.7 izq 95% der 89%
+con verde CANDIDATO con inercia 0 (como en la Pi) completa 92.3% pasos 1875 rev 38% 16+ 3.7% cm/v 645 atascos 5.64 cruces 1.7 izq 95% der 89%
+duro      ACTUAL                          completa 90.6% pasos 1897 rev 37% 16+ 1.6% cm/v 630 atascos 6.45 cruces 4.1 izq 93% der 85%
+duro      CANDIDATO (como se entrenó)     completa 92.0% pasos 1884 rev 37% 16+ 1.5% cm/v 625 atascos 5.53 cruces 4.5 izq 95% der 84%
+duro      CANDIDATO con inercia 0 (como en la Pi) completa 92.0% pasos 1884 rev 37% 16+ 1.5% cm/v 625 atascos 5.53 cruces 4.5 izq 95% der 84%

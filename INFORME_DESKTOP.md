@@ -4,7 +4,55 @@
 
 ---
 
-## 01/12/2026 ~16:40: simulador RECALIBRADO con las corridas #10-#12 (TAREA ~16:00, punto 1). Entrenamiento del conductor EN PROGRESO
+## 01/12/2026 ~17:05: conductor J (menos atascos) listo para PRUEBA A/B, NO activado. ESPERA_GIRO y pausa probados
+
+**La Pi sigue igual (v11, conductor D2).** Nuevo en `conductor_predictivo.VARIANTES`: **`"predictivo J27"`** (no activo).
+
+### Entrenamiento J (`resultados_desktop/20261201_1549_J_conductor_calibrado/`)
+
+Conductor sobre el simulador RECALIBRADO (abajo), V congelada en v10, tope de reversa 15, `inercia` 0: el puntaje de
+siempre + castigo extra a atascos, pausa de giro y pérdidas; barandas: ni más reversas de 16+, ni más cruces, ni
+completar menos que el ACTUAL (`--puntaje-conductor`). 32.000 candidatos, 336 s. Elegí el **finalista 27** (el que mejor
+completa también en el duro; el 19 baja más los atascos pero completa menos en el duro).
+
+`validar_candidato.py` (procesador, simulador recalibrado, V medida; `validar_candidato_finalista27.txt`):
+
+| | Completa | Pasos | Rev 16+ | cm atrás/vuelta | Atascos/vuelta | Cruces/100 | Rama izq / der |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Normal: D2 → **J27** | 92,1 → **94,3 %** | 1846 → **1783** | 1,7 → 1,8 % | 621 → **594** | 5,85 → **4,55 (−22 %)** | 1,4 → 1,5 ❌ | 95/88 → **97/89 %** |
+| Con verde | 90,6 → **92,3 %** | 1943 → **1875** | 3,5 → 3,7 % ❌ | 673 → **645** | 7,02 → **5,64 (−20 %)** | 1,7 → 1,7 | 95/87 → 95/89 % |
+| Duro | 90,6 → **92,0 %** | 1897 → 1884 | 1,6 → 1,5 % | 630 → 625 | 6,45 → **5,53 (−14 %)** | 4,1 → 4,5 ❌ | 93/85 → 95/84 % |
+
+En la GPU (20.000 vueltas): atascos/min 3,77 → 3,02 (−20 %), pérdidas/100 14,3 → 12,9 (−10 %), pausa 12,2 → 11,7 %.
+
+**Qué empeora:** cruces bruscos +7-10 % (más zigzag sobre la cinta), reversas 16+ con verde +0,2 puntos, derecha en el
+duro −1 punto. **Meta −30 % de atascos: no alcanzada** (−14 a −22 %).
+
+**Recomendación: PRUEBA A/B en la pista**, no aplicarlo a ciegas (la regla es "PARA LA PI solo si no empeora nada" y el
+zigzag empeora un poco). Para probarlo: en `conductor_predictivo.py`, `VARIANTES["predictivo"] =
+VARIANTES["predictivo J27"]` (`BUSQUEDA_PI` sigue en 5, `ESPERA_GIRO` 2). Cambia respecto del D2: `u_e` 0,195 → 0,163,
+**`umbral` 0,349 → 0,25** (ve la cinta con lecturas más bajas), `pasos_tope` 6 → 5, `voltear` 9 → 14, `prep` 1 → 2,
+`prep_max` 2 → 3, `rev_fuerte` 1 → 0, `max_girar` 43 → 46, `otro_e` 0,279 → 0,33, `girar_visto` 7 → 8, `lado_cruce`
+0,213 → 0,195, `pulso_e` 0,6 → 0,585, `contra_de` 0,146 → 0,133, `ver_min` 0,225 → 0,286, `escalar_crece` 2 → 1,
+`lado_ultimo` 0,241 → 0,227. Si en la pista se queda menos "leyendo el mismo lugar" sin zigzaguear más, lo activo.
+
+### ESPERA_GIRO y pausa (TAREA punto 3), simulador recalibrado, 10.000 vueltas
+
+| `ESPERA_GIRO` | Pausa solo si las ruedas cambian de lado | Completa | Atascos/min | Pausa | Reversa |
+| --- | --- | --- | --- | --- | --- |
+| 1 | no | 84,2 % | 4,42 | 7,3 % | 44,1 % |
+| **2 (actual)** | no | **92,0 %** | **3,76** | 12,2 % | 36,7 % |
+| 3 | no | 92,4 % | 3,98 | 16,5 % | 32,4 % |
+| 2 | **sí** | 78,1 % ❌ | 4,04 | 11,8 % | 37,8 % |
+
+**Se queda `ESPERA_GIRO = 2` con la pausa en cada cambio de sentido.** La pausa "solo si las ruedas cambian de lado"
+empeora mucho (completa 92 → 78 %): la pausa también le da tiempo al motor para frenar antes de invertir. Dato: con
+`ESPERA_GIRO` 3 el simulador da 16,5 % de pausa, igual que el real: quizá en la Pi la pausa dura ~3 pasos (ciclo de
+53-55 ms + latencia del ESP32). Si es así, conviene calibrar con 3.
+
+---
+
+## 01/12/2026 ~16:40: simulador RECALIBRADO con las corridas #10-#12 (TAREA ~16:00, punto 1)
 
 **La Pi sigue igual (v11).** Este commit cambia el SIMULADOR, no lo que corre en el carro.
 
