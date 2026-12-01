@@ -105,6 +105,7 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
     done = ok = False; t = 0; rev = 0; seguidas = 0; largas = 0; atascos = 0; eps = []
     ref_idx, ref_t = env.idx, 0
     perdidas = 0; seguir = 0; cruces = 0; e_prev = None; vis_prev = True
+    llegada = [(-1, 0, 0)] * len(env.tr.bifs)      # estado al avisar cada V (ver _llegada); -1 = no llegó
     while not done:
         if verde is not None and t == verde[0]:
             retro = verde[1](); t_fin = t + int(3.0 / C.DT); v_info["verde_activa"] = True
@@ -163,6 +164,7 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         for k, (i0, im, i1) in enumerate(env.tr.bifs):
             if not env.bif_avisada[k] and env.idx >= env.bif_aviso_idx[k]:
                 env.bif_avisada[k] = True; env.aviso_bif = env.bif_lado[k]
+                llegada[k] = _llegada(env.perc, env.rama, env.idx - i0)
             if env.bif_tomada[k] == 0 and env.idx >= im:
                 env.bif_tomada[k] = env.rama
         if env.aviso_bif is not None:
@@ -194,11 +196,20 @@ def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, v
         elif env.off > C.OFF_MAX or env.lost > C.LOST_MAX or t >= C.PASOS_MAX:
             done = True
     rama = [tk == lb for lb, tk in zip(env.bif_lado, env.bif_tomada) if tk != 0]
-    res = dict(ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
+    res = dict(llegada=llegada, ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
                perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado), bif=list(zip(env.bif_lado, env.bif_tomada)),
                n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,
                **v_info)
     return res
+
+
+def _llegada(perc, rama, pasos):
+    """(01/12, TAREA_DESKTOP 16:10) cómo llegó el carro a la V al contar el amarillo: (estado, rama, pasos) con
+    estado 0 = perdido (en el hueco de la V), 1 = un sensor sobre la cinta, 2 = los dos sobre la cinta (p. ej. montado en
+    un tramo inclinado); rama = la más cercana a los sensores (1 izq, -1 der; antes de la V siempre 1); pasos = cuánto
+    pasó la división, en puntos de la pista (x DS m). Solo para medir: no cambia la vuelta."""
+    estado = 0 if perc.is_lost else (2 if perc.l >= 0.5 and perc.r >= 0.5 else 1)
+    return (estado, rama, pasos)
 
 
 def resumen(res):

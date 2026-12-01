@@ -48,12 +48,12 @@ PARAMS = ["u_e", "kd", "umbral", "pasos_agudo", "pasos_tope", "busqueda", "hueco
 BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance", "cortar", "ventana", "busca",
               "busca_atras", "memoria", "umbral", "comprometido", "atras_recto", "acercar_cm", "volver", "volver_extra",
               "entrar", "entrar_der", "atras_extra", "atras_extra_der", "acercar_der", "buscar_atras_der", "reversa_der",
-              "avance_der"]
+              "avance_der", "atras_tronco", "atras_tronco_der", "atras_tronco_dos"]
 assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
-NSI = 9 + 3 * MAXB           # enteros por semilla (enum SI_*)
+NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
 NSF = 30                     # reales por semilla (enum SF_*)
-NOUT = 14 + MAXB             # resultados por vuelta (enum O_*)
+NOUT = 14 + 4 * MAXB         # resultados por vuelta (enum O_*)
 MT_N = 624
 ESPERA_GIRO_DEF = 2          # como entrenar_todo._correr: p.pop("espera_giro", 2)
 
@@ -148,7 +148,7 @@ def preparar(semilla, rangos):
     si = [0, len(env.tr), f["retardo"], env.idx, len(env.tr.bifs), pc.side, pc.last_a, pc.n_lost, int(pc.is_lost)]
     ims = [im for _, im, _ in env.tr.bifs]
     pad = lambda xs: list(xs) + [0] * (MAXB - len(xs))
-    si += pad(ims) + pad(env.bif_lado) + pad(env.bif_aviso_idx)
+    si += pad(ims) + pad(env.bif_lado) + pad(env.bif_aviso_idx) + pad([i0 for i0, _, _ in env.tr.bifs])
     sf = [v_ad, v_at, dmax, dmax_der, t_tope, t_centro, f["tau"], f["patina"], f["golpe"], f["golpe_grande"],
           f["pega"], f["friccion"], f["vibra"], f["corre"], f["calib"], f["brillo_min"], f["sig"], f["ruido"],
           fases[0], fases[1], largos[0], largos[1], env.x, env.y, env.th, env.off, pc.l, pc.r, pc.e, pc.e_prev]
@@ -276,6 +276,7 @@ def a_dicts(fila, datos):
         res.append(dict(ok=bool(ok), avance=idx / d["si"][1], pasos=t, frev=rev / max(1, t), largas=largas,
                         atascos=atascos, perdidas=perdidas, seguir=seguir, cruces=cruces, rama=rama,
                         n_bif=nb, bif=list(zip(lados, (int(x) for x in o[14:14 + nb]))),
+                        llegada=[tuple(int(x) for x in o[14 + MAXB + 3 * k:14 + MAXB + 3 * k + 3]) for k in range(nb)],
                         n_rev=n_rev, pasos_rev=pasos_rev, rev16=rev16,
                         rev_cm=pasos_rev * C.DT * d["v_at"] * 100))
     return res
@@ -309,7 +310,7 @@ def _cpu_job(args):
 
 
 CAMPOS = ["ok", "avance", "pasos", "frev", "largas", "atascos", "perdidas", "seguir", "cruces", "rama", "n_rev",
-          "pasos_rev", "rev16", "bif"]
+          "pasos_rev", "rev16", "bif", "llegada"]
 CONFIGS = {   # verificar con la V como antes y con la V real (aviso a 26 cm o sorteado, el carro para al avisar)
     "aviso 15 cm, sin parar (como antes)": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=None, PARAR_AVISO=False),
     "V real: aviso 0,26 m y para": dict(FRENO=0.6, ANTICIPO=None, ANTICIPO_V=0.26, PARAR_AVISO=True),
@@ -332,7 +333,9 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
         c["bif_volver"] = i % 2
         if i % 4 == 3:
             c["bif_acercar_cm"] = 0
-        if i % 3 == 0:                    # v2 con los parámetros nuevos (atras_extra, por lado)
+        if i % 3 == 0:                    # v2 con los parámetros nuevos (atras_extra, por lado, atras_tronco)
+            c.update(bif_atras_tronco=rng.randint(0, 20), bif_atras_tronco_der=rng.randint(-1, 20),
+                     bif_atras_tronco_dos=rng.randint(0, 10))
             c.update(bif_acercar_cm=0, bif_atras_extra=rng.randint(0, 8), bif_atras_extra_der=rng.randint(0, 14),
                      bif_reversa_der=rng.randint(-1, 16), bif_avance_der=rng.randint(-1, 22),
                      bif_buscar_atras_der=rng.randint(-1, 45), bif_acercar_der=0)
@@ -356,7 +359,7 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
                     rc = cpu[i * n_sem:(i + 1) * n_sem]
                     for a, b in zip(rg, rc):
                         total += 1
-                        malos = [k for k in CAMPOS if (a[k] != b[k] if k == "bif" else abs(a[k] - b[k]) > 1e-12)]
+                        malos = [k for k in CAMPOS if (a[k] != b[k] if k in ("bif", "llegada") else abs(a[k] - b[k]) > 1e-12)]
                         iguales += not malos
                         for k in malos:
                             difs[k] = difs.get(k, 0) + 1

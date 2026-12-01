@@ -4,6 +4,93 @@
 
 ---
 
+## 01/12/2026 ~16:35: la derecha según el estado de llegada (TAREA 16:10). Entrenamientos G y H. NO cambia la Pi
+
+**Resumen: la v10 se queda en la Pi.** Encontré por qué falló la V #1 de la corrida #10 (llegada PROFUNDA) y dos
+maniobras que lo arreglan en el simulador, pero las dos empeoran otras cosas; sigo buscando una que no empeore nada.
+
+### 1. Qué medí y qué aprendí
+
+**a) El simulador ahora anota cómo llega el carro a la V** al contar el amarillo (`sim_realista._llegada`, solo mide,
+no cambia la vuelta; también en la GPU, `--verificar` 34.560/34.560 idénticas): estado **A** = perdido en el hueco,
+**B1** = un sensor sobre la cinta, **B2** = los dos; la rama más cercana y cuánto pasó la división.
+
+**b) El estado B NO es el problema por sí solo.** Con el aviso medido (3-9 cm después de la división), la v10 en
+20.000 vueltas:
+
+| Llegada | % de las llegadas | Izquierda | Derecha |
+| --- | --- | --- | --- |
+| A, perdido en el hueco | 36 % | 98,4 % | 95,8 % |
+| B1, un sensor sobre la cinta | 51 % | 99,4 % | 97,1 % |
+| B2, los dos sobre la cinta | 13 % | 99,5 % | 96,8 % |
+
+(Casi todas las llegadas B están sobre la rama IZQUIERDA: el conductor normal entra a la V por la izquierda.)
+
+**c) El problema es la PROFUNDIDAD.** La v10 con el aviso fijo a X cm después de la división (6000 vueltas cada uno):
+
+| Aviso después de la división | 3 cm | 6 | 9 | 12 | 15 | 18 | 22 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Derecha v10 | 95,5 % | 96,5 % | 96,2 % | 93,3 % | **78,8 %** | **33,9 %** | **4,8 %** |
+
+El tramo inclinado mide 12 cm: si el carro cuenta el amarillo ya montado en la rama izquierda (más de ~12 cm), la
+`reversa` (14 pasos) no alcanza para volver a la división y la maniobra parte del lado equivocado. Coincide con la V
+#1 de la corrida #10 (`(0,02, 1,00)` → `(1,00, 1,00)`: montado en el tramo inclinado izquierdo). **Duda para la
+laptop:** en la pista, ¿a cuántos cm de la división quedaron los sensores en la V #1? Si fueron > 12 cm, la causa es
+esta; si fueron 3-9 cm, el simulador todavía no reproduce lo que pasó.
+
+**d) Agregué `atras_tronco`** (Python y GPU; por defecto 0 = como antes): si al EMPEZAR la maniobra los sensores ven
+la cinta, retroceder RECTO N pasos para volver a la división antes de la `reversa` (`atras_tronco_der` para la derecha,
+`atras_tronco_dos` extra si ven los dos). Los ganadores lo usan poco (1-3 pasos): lo que más ayuda es una `reversa` y
+una búsqueda más largas.
+
+### 2. Entrenamiento G (`20261201_1507_G_V_llegada`): solo la V, aviso 2-18 cm, puntaje = la peor de izq/der x A/B
+
+Arregla la llegada profunda (derecha a 15 cm 79 → 95 %, a 18 cm 34 → 66 %) **pero lo paga con conductas
+perjudiciales**: reversas de 16+ pasos 2,3 → 3,5 % (+50 %, justo lo que la usuaria pidió evitar), atascos 1,29 → 1,46
+(+13 %), 1,4 % más lento y completa 99,1 → 98,8 %. Con el aviso medido casi no gana (derecha 96,2 → 96,6 %).
+**No aplicar.**
+
+**Lección:** el puntaje "peor rama" premia acertar la rama y castigaba solo "completar menos"; la búsqueda encontró que
+retroceder más y buscar más tiempo sube la rama aunque deje más atascos y reversas largas. Cualquier cosa que el
+puntaje no castigue, la búsqueda la puede empeorar.
+
+### 3. Entrenamiento H (`20261201_1515_H_V_llegada_barandas`): G + barandas
+
+`--barandas`: castigo fuerte si el candidato tiene MÁS atascos (> 1,02 x) o MÁS reversas de 16+ pasos (> +0,2 %) que la
+v10 en las mismas vueltas. (Con `--solo-v`, `--partir` no tiene efecto: H partió solo de la v10.)
+
+Cambios respecto de la v10: `buscar_atras` 34 → 32, `avance_min` 0 → 1, `ventana` 43 → 37, `buscar_atras_der` 2 → 1,
+`atras_tronco` 0 → 1, **`atras_tronco_der` −1 → 3**.
+
+| GPU, mismas vueltas | Completa | Izq | Der | Der llegando A / B | Atascos | Rev 16+ | Pasos |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Aviso medido 3-9 cm, normal (20.000): v10 | 99,08 % | 98,56 % | 96,16 % | 96,3 / 96,8 % | 1,29 | 2,3 % | 1177 |
+| ídem **H** | 99,15 % | 98,46 % | 96,28 % | 96,9 / 96,7 % | **1,21** | 2,7 % ❌ | 1170 |
+| Aviso medido, duro (10.000): v10 | 97,38 % | 96,72 % | 90,78 % | 94,0 / 90,9 % | 2,21 | 2,0 % | 1346 |
+| ídem **H** | 97,30 % | 96,12 % ❌ | **94,16 %** | 95,1 / 95,9 % | 2,14 | 2,2 % | 1339 |
+| Aviso amplio 2-18 cm, normal: v10 | 99,02 % | 98,63 % | 87,82 % | 96,5 / 83,2 % | 1,40 | 2,4 % | 1181 |
+| ídem **H** | 99,00 % | 98,46 % | **94,83 %** | 96,7 / 94,5 % | **1,34** | 2,7 % ❌ | 1175 |
+
+| Derecha por profundidad | 3 cm | 6 | 9 | 12 | 15 | 18 | 22 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| v10 | 95,5 % | 96,5 % | 96,2 % | 93,3 % | 78,8 % | 33,9 % | 4,8 % |
+| G | 94,2 % | 97,1 % | 98,1 % | 97,8 % | 95,3 % | 65,5 % | 4,8 % |
+| **H** | **91,0 %** ❌ | 97,8 % | 98,2 % | 97,4 % | 94,7 % | **71,7 %** | 4,8 % |
+
+H es mucho mejor que G (menos atascos que la v10, igual de rápido, completa igual) y arregla la llegada profunda, pero
+**todavía empeora**: la derecha cuando llega muy poco adentro (3 cm: 95,5 → 91 %), las reversas de 16+ pasos (+0,4 %)
+y la izquierda en el duro (−0,6 %). **No aplicar todavía.**
+
+### 4. Lo que sigue (corriendo ahora): que lo aprendido sea EXCLUSIVO de la V
+
+Pedido de la usuaria: buscar comportamientos exclusivos de la bifurcación que no se traslapen a la conducción normal.
+Con `--solo-v` el conductor ya está congelado (los `bif_*` solo actúan durante la maniobra), pero la maniobra puede
+dejar al carro mal parado al terminar y el conductor normal paga después (atascos, reversas largas). Siguiente paso:
+separar las métricas **dentro / fuera de la maniobra** y exigir que FUERA sea igual que la v10; y cubrir las
+profundidades por separado (3 cm incluido) para que no se gane en una a costa de otra.
+
+---
+
 ## PARA LA PI (01/12/2026 ~15:45): v10, la V para la DERECHA. LISTO PARA SUBIR
 
 Hecho sobre la v9 (`git pull` antes; `verificar_funciones.py` → **TODO OK**; `VERSIONES.md` con la fila v10).

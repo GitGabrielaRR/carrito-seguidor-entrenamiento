@@ -44,7 +44,11 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, avance=15, cortar=1, ventana=43,
                   busca=3, busca_atras=17, memoria=0, umbral=0.378, comprometido=1, atras_recto=0,
                   acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=2, acercar_der=0,
-                  buscar_atras_der=2, reversa_der=-1, avance_der=-1)
+                  buscar_atras_der=2, reversa_der=-1, avance_der=-1, atras_tronco=0, atras_tronco_der=-1, atras_tronco_dos=0)
+# atras_tronco / atras_tronco_der / atras_tronco_dos (01/12/2026 ~16:20, desktop, TAREA_DESKTOP 16:10, corrida #10): si al
+#   EMPEZAR la maniobra los sensores VEN la cinta (el carro llegó montado en un tramo inclinado, no en el hueco), retroceder
+#   RECTO estos pasos para volver a la división antes de la `reversa` (+ atras_tronco_dos si los DOS sensores la ven).
+#   atras_tronco_der: lo mismo cuando la rama pedida es la derecha (-1 = igual que atras_tronco). 0 = como antes.
 # (01/12/2026 ~14:45, DESKTOP, v10: búsqueda grande de la V en la GPU con la V MEDIDA en el simulador, aviso 3-9 cm después
 #   de la división y para; 32.000 maniobras x 100 vueltas; puntaje = la peor rama) sobre la v9: buscar_atras 33 -> 34,
 #   ventana 42 -> 43, busca_atras 13 -> 17, atras_extra_der 0 -> 2, buscar_atras_der -1 -> 2 (en la DERECHA casi no
@@ -106,6 +110,7 @@ class ConductorBifurcacionDecidida:
     def reiniciar(self):
         self.lado = 0; self.fase = None; self.n = 0; self.n_fase = 0; self.ultimo = 0
         self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
+        self.n_tronco = 0
         if hasattr(self.base, "reiniciar"):
             self.base.reiniciar()
 
@@ -182,6 +187,16 @@ class ConductorBifurcacionDecidida:
                 self._terminar()
                 return self.base(perc)
         if self.fase == "buscar_atras":             # 0) en el hueco de la V: atrás recto hasta verla
+            if self.n_fase == 1 and not perc.is_lost:   # al empezar ve la cinta: volver recto a la división
+                self.n_tronco = self._lado("atras_tronco") + (self.atras_tronco_dos if (ve_l and ve_r) else 0)
+                if self.n_tronco > 0:
+                    self._cambiar("atras_tronco")
+        if self.fase == "atras_tronco":
+            if self.n_fase > self.n_tronco:
+                self._cambiar("reversa")
+            else:
+                return ATRAS[0]
+        if self.fase == "buscar_atras":
             if not perc.is_lost or self.n_fase > self._lado("buscar_atras"):
                 self._cambiar("reversa")
             else:

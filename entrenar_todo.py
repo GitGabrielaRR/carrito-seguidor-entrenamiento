@@ -67,7 +67,8 @@ ESPACIO_V2 = dict(buscar_atras=("ent", 10, 45), reversa=("ent", 0, 20), giro_rev
                   busca=("ent", 0, 5), busca_atras=("ent", 4, 20), umbral=("real", 0.28, 0.45),
                   atras_extra=("ent", 0, 8), atras_extra_der=("ent", 0, 14), comprometido=("ent", 0, 1),
                   memoria=("ent", 0, 1), buscar_atras_der=("ent", -1, 45), reversa_der=("ent", -1, 20),
-                  avance_der=("ent", -1, 22))
+                  avance_der=("ent", -1, 22), atras_tronco=("ent", 0, 20), atras_tronco_der=("ent", -1, 20),
+                  atras_tronco_dos=("ent", 0, 10))
 # pesos del puntaje. Con estos valores es igual a sim_realista.puntaje (el de siempre):
 #   cruces = castigo por cruces bruscos / pasos siguiendo la cinta, rev16 = castigo por cada reversa de 16+ pasos
 #   (hasta 10 por vuelta), rama = premio por acertar la rama: izq x fracción izquierda + (1 - izq) x fracción derecha
@@ -84,15 +85,51 @@ def rama_lados(res):
     return sum(t == 1 for t in izq) / max(1, len(izq)), sum(t == -1 for t in der) / max(1, len(der))
 
 
+def rama_por_estado(res):
+    """(TAREA_DESKTOP 16:10) aciertos por estado de llegada a la V (sim_realista._llegada): A = perdido en el hueco,
+    B = sobre la cinta (uno o los dos sensores). Devuelve {(estado, lado): fracción} y la fracción de llegadas B."""
+    c = {}
+    for r in res:
+        for (p_, t), lleg in zip(r["bif"], r.get("llegada", [])):
+            if lleg[0] < 0:
+                continue
+            k = ("A" if lleg[0] == 0 else "B", p_)
+            n = c.setdefault(k, [0, 0]); n[0] += t == p_; n[1] += 1
+    frac = {k: v[0] / v[1] for k, v in c.items()}
+    nb = sum(v[1] for k, v in c.items() if k[0] == "B"); nt = sum(v[1] for v in c.values())
+    return frac, nb / max(1, nt)
+
+
 def resumir(res):
     out = S.resumen(res)
     out["rama_izq"], out["rama_der"] = rama_lados(res)
+    frac, fb = rama_por_estado(res)
+    for e in ("A", "B"):
+        out[f"izq_{e}"] = frac.get((e, 1)); out[f"der_{e}"] = frac.get((e, -1))
+    out["llegadas_B"] = fb
     return out
 
 
 def puntaje(res, pesos=None):
     p = dict(PESOS, **(pesos or {}))
     n = len(res)
+    if p.get("modo") == "min_estado":
+        # (TAREA_DESKTOP 16:10) la peor de las 4: izquierda/derecha llegando en el hueco (A) o sobre la cinta (B), con los
+        # mismos castigos que min_rama (completa menos que el ACTUAL, izquierda total < 98 %)
+        izq, der = rama_lados(res)
+        frac, _ = rama_por_estado(res)
+        comp = sum(r["ok"] for r in res) / n
+        peor = min([izq, der] + list(frac.values()))
+        s = peor - 3 * max(0.0, p["base"] - 0.005 - comp) - 3 * max(0.0, 0.98 - izq)
+        if "base_atascos" in p:
+            # barandas (pedido de la usuaria: no fomentar conductas perjudiciales): no puede ganar rama a costa de MÁS
+            # atascos ni de más reversas largas (16+ pasos) que el ACTUAL en las mismas vueltas
+            atascos = sum(r["atascos"] for r in res) / n
+            nrev = sum(r["n_rev"] for r in res)
+            rev16 = sum(r["rev16"] for r in res) / max(1, nrev)
+            s -= 1.0 * max(0.0, atascos - 1.02 * p["base_atascos"])
+            s -= 5.0 * max(0.0, rev16 - p["base_rev16"] - 0.002)
+        return s
     if p.get("modo") == "min_rama":
         # (TAREA_DESKTOP, V medida) la PEOR de las dos ramas, castigando si completa menos que el ACTUAL (base, en las
         # mismas vueltas) o si la izquierda baja de 98 %. Igual que optimizar_v.puntaje (laptop).
@@ -154,10 +191,16 @@ def vecino(base, rng, fuerza):
     return c
 
 
+def _pc(x):
+    return "-" if x is None else f"{x:.0%}"
+
+
 def linea(r):
     return (f"| {r.get('nombre', '')} | {r['puntaje']} | {r['completa']:.1%} | {r['pasos']:.0f} | {r['reversa']:.0%} | "
             f"{r['rev_media']:.1f} | {r['rev_tope']:.1%} | {r['rev_cm_vuelta']:.0f} | {r['atascos']:.2f} | "
-            f"{r['cruces_100']:.1f} | {r.get('rama_izq', 0):.0%} | {r.get('rama_der', 0):.0%} |")
+            f"{r['cruces_100']:.1f} | {r.get('rama_izq', 0):.0%} | {r.get('rama_der', 0):.0%} | "
+            f"{_pc(r.get('izq_A'))} / {_pc(r.get('der_A'))} | {_pc(r.get('izq_B'))} / {_pc(r.get('der_B'))} | "
+            f"{_pc(r.get('llegadas_B'))} |")
 
 
 def main():
@@ -181,6 +224,10 @@ def main():
     ap.add_argument("--puntaje-min-rama", action="store_true",
                     help="puntaje = min(izq, der) con castigo si completa menos que el ACTUAL o izq < 98 %%")
     ap.add_argument("--vueltas1", type=int, default=None, help="vueltas por candidato en la fase 1 (50)")
+    ap.add_argument("--barandas", action="store_true",
+                    help="castigar si hay más atascos o más reversas de 16+ pasos que el ACTUAL (en las mismas vueltas)")
+    ap.add_argument("--puntaje-min-estado", action="store_true",
+                    help="puntaje = la peor de izq/der x llegada en el hueco/sobre la cinta (más castigos de min-rama)")
     ap.add_argument("--partir", nargs="*", default=[], help="resultados.json de entrenamientos anteriores: su "
                     "ganador entra como punto de partida")
     ap.add_argument("--fijar", nargs="*", default=[], help="parámetros fijos, no se buscan: p. ej. bif_comprometido=1")
@@ -200,6 +247,9 @@ def main():
         fijos.update(bif_acercar_cm=0, bif_volver=0)
     if a.puntaje_min_rama:
         pesos["modo"] = "min_rama"
+    if a.puntaje_min_estado:
+        pesos["modo"] = "min_estado"
+        a.puntaje_min_rama = True             # usa la misma base (completa del ACTUAL)
     if a.entrenar_v:
         for k, v in (ESPACIO_V2 if a.v2 else ESPACIO_V).items():
             ESPACIO["bif_" + k] = v
@@ -272,8 +322,11 @@ def main():
                 m = max(1, min(a.hilos, len(sems)))
                 r = pool.map(evaluar, [(manos["ACTUAL"], sems[i::m], duro, None, cfg, verde) for i in range(m)],
                              chunksize=1)
-                r = dict(completa=sum(x["completa"] * len(sems[i::m]) for i, x in enumerate(r)) / len(sems))
+                r = {k: sum(x[k] * len(sems[i::m]) for i, x in enumerate(r)) / len(sems)
+                     for k in ("completa", "atascos", "rev_tope")}   # (rev_tope: promedio aproximado por vueltas)
             pesos["base"] = r["completa"]
+            if "atascos" in r and a.barandas:
+                pesos["base_atascos"] = r["atascos"]; pesos["base_rev16"] = r["rev_tope"]
 
         def ev(cs, sems, duro):
             base_actual(sems, duro)
@@ -333,8 +386,9 @@ def main():
                                     tamaños=dict(N1=N1, P1=P1, P2=P2, P3=P3, PV=PV, verde=nv)))
     json.dump(rv[0]["params"], open(os.path.join(carpeta, "mejor.json"), "w"), indent=1)
     enc = ["| Conductor | Puntaje | Completa | Pasos | Reversa | Media rev | Rev 16+ | cm atrás/vuelta | Atascos | "
-           "Cruces/100 | Rama izq | Rama der |",
-           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
+           "Cruces/100 | Rama izq | Rama der | Izq/der llegando en el hueco (A) | Izq/der llegando sobre la cinta (B) | "
+           "Llegadas B |",
+           "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
     lin = ["# Entrenamiento en el desktop", "", f"{fecha}, {motor}, {time.time() - t0:.0f} s. "
            f"Validación en {PV} vueltas nuevas (simulador normal) y {PV // 2} en el duro.", "",
            f"Variante: {a.nombre or '-'}. Configuración: `{json.dumps(config, ensure_ascii=False)}`", "",
