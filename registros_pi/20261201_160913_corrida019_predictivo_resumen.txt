@@ -1,0 +1,36 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #19
+Parado: se pidió parar.
+7694 pasos (415.1 s), 45.3% en reversa.
+Segmentos de color: rojo 2, verde 2, azul 2, amarillo (bifurcaciones) 2.
+Registro guardado en registros/20261201_160913_corrida019_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.289473684210526, 'negro': 2655}, 'der': {'blanco': 17.263157894736842, 'negro': 2898}, 'fecha': '2026-12-01 14:51'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '85', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq         2626   34.1 %
+  adelante-der      1844   24.0 %
+  girando-quieto    1354   17.6 %
+  adelante-izq       775   10.1 %
+  adelante-centro    533    6.9 %
+  frenado            383    5.0 %
+  atras-der          146    1.9 %
+  atras-centro        33    0.4 %
+
+Eventos (12):
+  t    3.31 s  ROJO:cambiar_velocidad
+  t   36.86 s  VERDE:retroceder
+  t   37.76 s  retroceder: pasó la cinta, vuelve al último negro
+  t   38.41 s  retroceder: pasó la cinta, vuelve al último negro
+  t   39.01 s  retroceder: terminó sin ver la cinta, sigue el conductor
+  t   78.61 s  AZUL:frenar
+  t  140.56 s  AMARILLO:elegir_rama->izq
+  t  202.83 s  ROJO:cambiar_velocidad
+  t  252.54 s  VERDE:retroceder
+  t  253.71 s  retroceder: pasó la cinta, vuelve al último negro
+  t  299.90 s  AZUL:frenar
+  t  350.93 s  AMARILLO:elegir_rama->der

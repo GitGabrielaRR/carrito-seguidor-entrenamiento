@@ -39,6 +39,15 @@ centro de la bifurcación para elegir; cuando se le da la dirección se intenta 
 reversa y vuelve a agarrar la recta antes de llegar a la bifurcación, y en la bifurcación elige cualquier lado: siempre se va
 a la izquierda. Hay que forzar la curva de nuevo, por más que se corrija, hay que forzar esa curva."
 
+**Registro real de esta falla: `registros_pi/20261201_160913_corrida019_predictivo.csv`, V en t = 350,93 s pidiendo
+DERECHA (se fue a la izquierda):** el carro pierde la cinta saliendo de la esquina (343,34 s, avanzando a la derecha),
+retrocede perdido y el amarillo se cuenta **retrocediendo** (343,65 s). Tras la respuesta: atrás-izq hasta ver la cinta
+(351,0-351,7 s) → adelante-centro → **adelante-der solo 3 pasos** (352,19-352,39 s) y la pierde → `busca_atras` (atrás-izq)
+pasando OTRA VEZ por el amarillo (352,5-353,0 s) → a los **353,54 s la maniobra termina** (`ventana` 43 pasos se gastan en
+reversas y pausas: duró ~2,6 s) y el conductor normal se va por la izquierda. **La curva nunca se forzó.** Idea: que la
+ventana cuente solo los pasos ADELANTE en la rama pedida (o un mínimo de recorrido adelante girado), y que la búsqueda
+nunca retroceda más allá de la división.
+
 **Prueba rápida de la laptop** (simulador recalibrado, aviso −3..−9 cm, para, 800 vueltas):
 
 | V | Completa | Izq | Der |
