@@ -41,9 +41,12 @@ ATRAS = {g: ACTIONS.index((-1, g)) for g in (-1, 0, 1)}
 # En 2000 pistas nuevas: rama pedida 87 % (izquierda 89 %, derecha 85 %) y completa 91 % de las pistas.
 # Seguir el borde (la vieja): 52 % (54 % / 50 %). Se eligió el mejor equilibrio entre acertar y completar
 # (otras aciertan 90-93 % pero completan solo 50-85 %).
-PARAMETROS = dict(buscar_atras=33, reversa=11, giro_reversa=1, avance_min=1, avance=15, cortar=0, ventana=42,
-                  busca=3, busca_atras=13, memoria=1, umbral=0.36, comprometido=1, atras_recto=0,
+PARAMETROS = dict(buscar_atras=33, reversa=14, giro_reversa=1, avance_min=0, avance=15, cortar=1, ventana=42,
+                  busca=3, busca_atras=13, memoria=1, umbral=0.378, comprometido=1, atras_recto=0,
                   acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=0, acercar_der=0)
+# (01/12/2026 ~15:10, laptop, optimizar_v.py con la V MEDIDA: aviso 3-9 cm después de la división y para; 160 x 200
+#   vueltas + 1000 nuevas) sobre la v2: reversa 11 -> 14, avance_min 1 -> 0, cortar 0 -> 1, umbral 0,36 -> 0,378:
+#   derecha 71,5 -> 90,6 %, izquierda 98,7 -> 99,1 %, completa 98,9 -> 99,6 %.
 # (01/12/2026 ~14:40) V MEDIDA por la usuaria: el amarillo (7 cm de largo) termina 14 cm antes de la división y el
 #   sensor de color va 24 cm detrás: al contarlo, los sensores de cinta ya están ~6-8 cm DENTRO de la V. La v3
 #   (acercar 31 cm) daba derecha 3 % (en la pista: siempre a la izquierda). Vuelve la v2 original (acercar_cm = 0),

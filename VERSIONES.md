@@ -1,0 +1,47 @@
+# Versiones y funcionalidades del carrito
+
+> **Regla para los dos Claude (laptop y desktop):** trabajar SIEMPRE sobre la última versión de `main` (`git pull`
+> antes de empezar; nunca copiar archivos viejos encima). Antes de cada commit/push, y antes de subir a la Pi:
+>
+> ```powershell
+> py verificar_funciones.py
+> ```
+>
+> Tiene que terminar en **TODO OK**. Si una funcionalidad de esta tabla se pierde, la prueba falla: no se publica.
+> Si se cambia una funcionalidad a propósito (con permiso de la usuaria), se actualizan esta tabla y
+> `verificar_funciones.py` en el MISMO commit, y se agrega una fila al historial.
+
+## Funcionalidades que NO se pueden perder
+
+| # | Funcionalidad | Dónde | Por qué / pedido | Desde |
+| --- | --- | --- | --- | --- |
+| F1 | **Regla de colores**: un color se cuenta SIEMPRE (adelante, en reversa, perdido, en maniobra) y el **mismo color no se vuelve a contar hasta contar otro distinto** | `pi_conducir.ContadorColores` | Pedido explícito de la usuaria (no cambiarla) | 30/11 |
+| F1d | El color se decide por **marca completa** (el más leído): el borde rojo de la marca amarilla no cuenta como rojo | `ContadorColores` (`MARCA_*`) | Bucle de preguntas de rama (corrida 08:54) | 01/12 |
+| F1e | Un color **distinto** solo cuenta si el carro avanzó ≥ 10 cm netos desde la marca anterior (solo en los 8 s siguientes) | `COLOR_DIST_MIN`, `COLOR_DIST_PASOS` | Verde falso junto a la V → el amarillo volvía a contar (corrida #8) | 01/12 |
+| F2 | **Verde**: retrocede 3 s siguiendo la cinta, con la reversa lenta (`rl = 100`) | `RetrocesoVerde`, `config_colores.RETROCEDER_SEG = 3.0` | Requisito del proyecto | 30/11 |
+| F2c | Si en la reversa del verde **pasa la cinta, vuelve al último negro** (deshace el camino) y sigue | `RetrocesoVerde`, `VOLVER_EXTRA = 8` | "Que vuelva al último lugar negro" (corrida 10:33) | 01/12 |
+| F3 | Conductor **D2**, **tope de reversa 15**, `inercia = 0` en la Pi, pausa de giro `ESPERA_GIRO = 2` | `conductor_predictivo.VARIANTES["predictivo"]`, `config_carro` | "Tiene que haber un límite en esa reversa"; "primero las ruedas y después el movimiento" | 01/12 |
+| F4 | **V v2 afinada** con la geometría MEDIDA (`acercar_cm = 0`): al contar el amarillo los sensores ya están dentro de la V | `bifurcacion_decidida.PARAMETROS` | Derecha 3 % con la v3 → 90,6 % en el simulador | 01/12 |
+| F5a | Si el ESP32 deja de mandar lecturas: **pulso de reinicio** y espera 1 s antes de parar | `pi_hardware.ESP.reiniciar_esp`, `ESPERA_REINICIO_SEG` | El ESP32 se quedó colgado (corrida 08:44) | 01/12 |
+| F5b | Sin límite de tiempo (se para con Detener); para tras **12 s** sin línea | `config_carro` | Pedido | 30/11 |
+| F5d | Detector de **PEGADO** + empujón al otro sentido | `PEGADO_*`, `EMPUJE_PASOS` | El motor se quedaba pegado | 30/11 |
+| F5e | Velocidad 2 (rojo) **solo en rectas** | `V2_PASOS`, `V2_ERROR` | Se pasaba de las curvas | 30/11 |
+| F6 | **PWM 110** avance y reversa (con 100 se pega en la pista), impulso 170/60 ms, `rl = 100` | ajustes del ESP32 (NVS) | Pedido de la usuaria | 30/11-01/12 |
+| F7 | Firmware: clasificador de color por mezcla (rojo vs amarillo); **flashear solo la app en 0x10000** | `esp32/carrito_esp32` | El borde del rojo se leía amarillo; flashear el merged borró la NVS | 30/11 |
+
+Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `deshacer = 1`, topes de reversa < 15,
+`margen_reversa`, `volver = 1` en la V, la V v3 con `acercar_cm` > 0 (geometría real), PWM 100 en avance.
+
+## Historial de versiones
+
+| Versión | Fecha y hora | Quién | Qué cambió | Commit / dónde |
+| --- | --- | --- | --- | --- |
+| v1 | 30/11 noche | laptop | Conductor "ronda4", pausa de giro, regla de colores, reversa del verde con pulsos | (antes del repo) |
+| v2 | 01/12 ~08:00 | laptop | Conductor del entrenamiento realista nocturno (F1, ESPERA_GIRO 2, BUSQUEDA_PI 5) | (antes del repo) |
+| v3 | 01/12 ~09:00 | laptop | Reinicio del ESP32 (F5a), colores por marca completa (F1d) | primer commit |
+| v4 | 01/12 ~10:10 | laptop | Tope de reversa 15 | primer commit |
+| v5 | 01/12 ~11:00 | laptop | Verde vuelve al último negro (F2c), V v3 (después revertida) | `928f97f` |
+| v6 | 01/12 ~12:40 | desktop | Conductor D2 (GPU), V v3 afinada | `76e8bf5` |
+| v7 | 01/12 ~13:40-14:10 | laptop | V: `atras_extra_der` (rama derecha) | `6559093`, `45e3c8f` |
+| v8 | 01/12 ~14:40 | laptop | V medida: vuelve la v2 (`acercar_cm = 0`) | commit "V: vuelve la v2" |
+| **v9** | **01/12 ~15:20** | laptop | **V v2 afinada (#21: der 90,6 %), protección de color 10 cm / 8 s (F1e), `verificar_funciones.py` y esta tabla** | este commit |

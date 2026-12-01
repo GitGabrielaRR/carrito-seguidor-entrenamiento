@@ -1,0 +1,104 @@
+"""Verifica que el código conserve TODAS las funcionalidades acordadas (ver VERSIONES.md).
+
+    py verificar_funciones.py        # debe terminar con "TODO OK"; si algo falla, NO publicar ni subir a la Pi
+
+Lo corren los dos Claude (laptop y desktop) antes de cada commit/push y la laptop antes de subir a la Pi.
+Si una funcionalidad cambia A PROPÓSITO (con permiso de la usuaria), se actualiza aquí y en VERSIONES.md en el mismo commit.
+"""
+import inspect
+import os
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+os.chdir(AQUI)
+
+fallas = []
+
+
+def chequeo(nombre, cond, detalle=""):
+    print(f"  {'OK   ' if cond else 'FALLA'} {nombre}" + (f"  ({detalle})" if detalle and not cond else ""))
+    if not cond:
+        fallas.append(nombre)
+
+
+import config_carro as C  # noqa: E402
+import config_colores as CC  # noqa: E402
+import pi_conducir as P  # noqa: E402
+import pi_hardware as H  # noqa: E402
+import bifurcacion_decidida as BD  # noqa: E402
+from conductor_predictivo import crear  # noqa: E402
+from pi_hardware import AMARILLO  # noqa: E402
+
+R, V, A, Y, B = P.ROJO, P.VERDE, P.AZUL, AMARILLO, 0
+
+
+def contar(seq, avance=0.0167):
+    """seq: lista de (color, avance_m). Devuelve los colores contados."""
+    k = P.ContadorColores(); out = []
+    for c, av in seq:
+        x = k.leer(c, av)
+        if x is not None:
+            out.append(x)
+    return out
+
+
+def marca(c, n=5, av=0.0167):
+    return [(c, av)] * n + [(B, av)] * 6
+
+
+print("F1. Regla de colores (pedido de la usuaria: cuenta siempre; el mismo color no se recuenta hasta otro)")
+chequeo("F1a mismo color dos veces seguidas = 1 cuenta", contar(marca(Y) + marca(Y)) == [Y])
+chequeo("F1b otro color en medio = se vuelve a contar", contar(marca(Y) + [(B, 0.0167)] * 20 + marca(V) + [(B, 0.0167)] * 20 + marca(Y)) == [Y, V, Y])
+chequeo("F1c cuenta también en reversa", contar([(c, -0.0097) for c, _ in marca(A)]) == [A])
+chequeo("F1d borde rojo de la marca amarilla no cuenta como rojo (marca completa)",
+        contar(marca(Y) + [(B, 0.0167)] * 20 + [(R, 0.0167)] * 2 + [(Y, 0.0167)] * 4 + [(B, 0.0167)] * 6) == [Y])
+chequeo("F1e color falso tras retroceder junto a la marca anterior no rompe la regla (10 cm / 8 s)",
+        contar(marca(Y) + [(B, -0.0097)] * 25 + marca(V, 3, -0.0097) + [(B, 0.0167)] * 10 + marca(Y)) == [Y])
+chequeo("F1f lectura suelta de 1 = ruido", contar([(V, 0.0167)] + [(B, 0.0167)] * 6) == [])
+chequeo("F1g constantes", (P.LECTURAS_COLOR, P.BLANCO_ENTRE) == (2, 3), f"{P.LECTURAS_COLOR}, {P.BLANCO_ENTRE}")
+
+print("F2. Verde: retroceder 3 s siguiendo la cinta, lento, y volver al último negro si la pasa")
+chequeo("F2a RETROCEDER_SEG = 3,0 (requisito del proyecto)", CC.RETROCEDER_SEG == 3.0, CC.RETROCEDER_SEG)
+chequeo("F2b RetrocesoVerde existe con VOLVER_EXTRA y RETRO_PERDIDA", hasattr(P, "RetrocesoVerde") and P.VOLVER_EXTRA >= 1 and P.RETRO_PERDIDA >= 8)
+
+
+class _Perc:
+    def __init__(self, lost, e=0.0, side=1):
+        self.is_lost, self.e, self.side = lost, e, side
+
+
+rv = P.RetrocesoVerde()
+acc = [rv.paso(_Perc(False, -0.5), i) for i in range(3)] + [rv.paso(_Perc(True, side=-1), 3 + i) for i in range(3)]
+adelante = [a for a in acc if a and P.ACTIONS[a[0]][0] > 0]
+chequeo("F2c si pasa la cinta, vuelve hacia adelante (deshace el camino)", len(adelante) > 0)
+chequeo("F2d la reversa del verde usa la reversa lenta del ESP32", all(a[1] for a in acc[:3]))
+
+print("F3. Conductor como corre en la Pi")
+c = crear("predictivo", busqueda=C.BUSQUEDA_PI, inercia=0)
+chequeo("F3a tope de reversa <= 15 (pedido)", c.max_reversa <= 15, c.max_reversa)
+chequeo("F3b inercia 0 en la Pi (ESPERA_GIRO > 0)", C.ESPERA_GIRO > 0 and c.inercia == 0)
+chequeo("F3c deshacer apagado (+60 % de reversa)", getattr(c, "deshacer", 0) == 0)
+chequeo("F3d ciclo_seguir <= 3 (más alto empeora mucho)", getattr(c, "ciclo_seguir", 3) <= 3)
+
+print("F4. Bifurcación (V medida: al contar el amarillo los sensores ya están DENTRO de la V)")
+chequeo("F4a acercar_cm = 0 (la v3 con 31 cm daba derecha 3 %)", BD.PARAMETROS.get("acercar_cm", 0) == 0, BD.PARAMETROS.get("acercar_cm"))
+chequeo("F4b comprometido = 1", BD.PARAMETROS["comprometido"] == 1)
+chequeo("F4c volver = 0 en la V", BD.PARAMETROS.get("volver", 0) == 0)
+
+print("F5. Seguridad y recuperación en la Pi")
+chequeo("F5a reinicio del ESP32 si deja de mandar lecturas", hasattr(H.ESP, "reiniciar_esp") and P.ESPERA_REINICIO_SEG >= 0.5)
+chequeo("F5b sin límite de tiempo (se para con Detener)", C.TIEMPO_MAX_SEG == 0, C.TIEMPO_MAX_SEG)
+chequeo("F5c para tras 12 s sin línea", C.PARO_SIN_LINEA_SEG == 12.0, C.PARO_SIN_LINEA_SEG)
+chequeo("F5d detector de PEGADO y empujón", all(hasattr(P, k) for k in ("PEGADO_PASOS", "PEGADO_CRUDO", "EMPUJE_PASOS")))
+chequeo("F5e velocidad 2 (rojo) solo en rectas", hasattr(P, "V2_PASOS") and hasattr(P, "V2_ERROR"))
+chequeo("F5f pausa de giro antes de cambiar de sentido", C.ESPERA_GIRO >= 1)
+chequeo("F5g ajuste de luz apagado", C.AJUSTE_LUZ is False)
+fuente = inspect.getsource(P)
+chequeo("F5h colores se cuentan con odometría (leer(color, avance))", "contador_colores.leer(color, avance)" in fuente)
+
+print()
+if fallas:
+    print(f"HAY {len(fallas)} FALLAS: {', '.join(fallas)}. NO publicar ni subir a la Pi.")
+    sys.exit(1)
+print("TODO OK")

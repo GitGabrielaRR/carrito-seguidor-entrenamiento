@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~14:50**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~15:20**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,21 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## REGLA 0 (01/12 ~15:20): NO PERDER FUNCIONALIDADES
+
+La usuaria vio que el carro volvió a entrar en bucle con el amarillo: se pierden cosas que ya funcionaban. Desde ahora:
+1. Trabaja SIEMPRE sobre la última versión: `git pull` antes de empezar y antes de cada push (merge, nunca copiar
+   archivos viejos encima ni hacer push --force).
+2. **Antes de cada commit/push: `py verificar_funciones.py` → tiene que decir TODO OK.** Comprueba todas las
+   funcionalidades de `VERSIONES.md` (regla de colores, verde, tope 15, inercia 0, V con acercar 0, reinicio del ESP32...).
+3. Si cambias una funcionalidad a propósito: actualiza `VERSIONES.md` (tabla + historial) y `verificar_funciones.py`
+   en el mismo commit, y explícalo en `INFORME_DESKTOP.md`.
+
+**v9 (en `main` y en la Pi):** V v2 afinada por la laptop (`optimizar_v.py`, V medida): `reversa` 14, `avance_min` 0,
+`cortar` 1, `umbral` 0,378 → derecha **90,6 %**, izquierda 99,1 %, completa 99,6 %. Y la protección de color F1e (el
+bucle del amarillo de la corrida #8 fue un VERDE falso 25 cm detrás del amarillo). Tu búsqueda grande de la V
+(sección siguiente) parte de estos valores; meta derecha ≥ 95 % sin bajar la izquierda.
 
 ## PRIORIDAD AHORA (01/12 ~14:50): la V con la geometría MEDIDA
 
@@ -207,6 +222,7 @@ reportar si hay alguna maniobra que llegue a > 70 % en la derecha sin bajar la i
 ## 6. Estado actual (lo que corre en la Pi)
 
 - Conductor: D2 (`VARIANTES["predictivo"]`, tope 15), `ESPERA_GIRO = 2`, `BUSQUEDA_PI = 5`.
-- V: **v2 original** (`acercar_cm=0`), por la geometría medida (ver "PRIORIDAD AHORA").
+- V: **v2 afinada (v9)** (`acercar_cm=0`, reversa 14, cortar 1, umbral 0,378), por la geometría medida.
+- Colores: protección F1e (10 cm netos / 8 s) además de la regla de la usuaria.
 - Verde: `RetrocesoVerde` con `VOLVER_EXTRA = 8`. Colores: `ContadorColores` (no se toca).
 - Sensores: el izquierdo falló entre 10:43 y 12:51 (barra torcida); la usuaria lo arregló y recalibró a las 13:16.

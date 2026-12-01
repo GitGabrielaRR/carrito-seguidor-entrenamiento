@@ -41,6 +41,7 @@ from comun import (ACTIONS, CONDUCTORES, NOMBRES, VERSION_ESTADO, ConductorConBi
                    Percepcion, conductor_tabla)
 from interfaz import InterfazAuto, InterfazTerminal
 from pi_hardware import AMARILLO, Calibracion, abrir_esp, crear_actuador, nombre_color
+from bifurcacion_decidida import M_ADELANTE, M_ATRAS
 
 ROJO, VERDE, AZUL = 2, 3, 4
 LECTURAS_COLOR = 2          # lecturas seguidas del mismo color para contarlo
@@ -48,6 +49,9 @@ BLANCO_ENTRE = 3            # lecturas de blanco (salir de la marca) antes de co
 MARCA_SALIDA = 2            # lecturas fuera de la marca para decidir su color (el sensor ya salió)
 MARCA_MAX = 6               # si se queda sobre la marca, decidir con estas lecturas (0,3 s) sin esperar a salir
 MARCA_CLARA = 3             # marca clara: un color con esta ventaja sobre los demás se decide sin esperar a salir
+COLOR_DIST_MIN = 0.10       # m netos que hay que avanzar desde la marca anterior para contar un color DISTINTO
+COLOR_DIST_PASOS = 160      # ... solo durante estos pasos (8 s) después de contarla: en tramos largos la odometría
+                            # por pasos se descuadra (corridas del 30/11 con 160-230 s entre marcas)
 
 
 class ContadorColores:
@@ -62,6 +66,13 @@ class ContadorColores:
     se queda encima, a las MARCA_MAX lecturas; si la marca es clara (un color MARCA_CLARA lecturas por encima de
     los demás) se decide en ese momento, para no atrasar las maniobras entrenadas. Una marca se cuenta una vez. En empate gana el último contado
     (no se cuenta): es preferible a contar de más.
+
+    (01/12/2026, corrida #8) junto a la V, retrocediendo perdido, el sensor leyó 3 veces VERDE (no hay marca verde
+    ahí): se contó como "otro color" y el amarillo volvió a contar (bucle de preguntas de rama). Ahora un color
+    DISTINTO al último contado solo cuenta si el carro avanzó al menos COLOR_DIST_MIN metros NETOS (adelante menos
+    atrás, odometría por pasos) desde que se contó el anterior: las marcas reales están separadas decenas de cm y
+    las lecturas falsas salen en las idas y vueltas sobre el mismo lugar (el verde falso estaba 25 cm DETRÁS del
+    amarillo). Solo durante COLOR_DIST_PASOS pasos. La regla de la usuaria no cambia.
     """
 
     def __init__(self):
@@ -69,9 +80,14 @@ class ContadorColores:
         self.marca = {}            # color -> lecturas en la marca actual
         self.decidida = False
         self.n_fuera = BLANCO_ENTRE
+        self.recorrido = COLOR_DIST_MIN           # m netos desde el último color contado (al empezar: cualquiera vale)
+        self.bloqueados = 0                       # colores distintos ignorados por no haber avanzado lo suficiente
+        self.pasos = COLOR_DIST_PASOS             # pasos desde el último color contado
 
-    def leer(self, color):
-        """Una lectura del sensor de color. Devuelve el color a contar (y lo da por contado) o None."""
+    def leer(self, color, avance=0.0):
+        """Una lectura del sensor de color. `avance`: m que se movió el carro en este paso (adelante +, atrás -).
+        Devuelve el color a contar (y lo da por contado) o None."""
+        self.recorrido += avance; self.pasos += 1
         if color in (ROJO, VERDE, AZUL, AMARILLO):
             if self.n_fuera >= BLANCO_ENTRE:          # salió de la anterior: marca nueva
                 self.marca = {}; self.decidida = False
@@ -93,7 +109,10 @@ class ContadorColores:
         if self.ultimo_contado in candidatos:
             return None                               # es (o empata con) el mismo color: no se cuenta
         color = candidatos[0]
-        self.ultimo_contado = color
+        if self.ultimo_contado is not None and self.recorrido < COLOR_DIST_MIN and self.pasos < COLOR_DIST_PASOS:
+            self.bloqueados += 1
+            return None                               # no avanzó desde la marca anterior: lectura falsa
+        self.ultimo_contado = color; self.recorrido = 0.0; self.pasos = 0
         return color
 # carro PEGADO (30/11/2026): sobre la cinta, mandando moverse, y las lecturas crudas no cambian en PEGADO_PASOS
 # pasos -> el motor se frenó (fricción con las ruedas giradas) y el ESP32 solo da el impulso de arranque al
@@ -483,7 +502,14 @@ def correr(a, interfaz=None, estado=None):
             # SALIDO de la marca anterior (BLANCO_ENTRE lecturas de blanco): sobre la marca azul, con el carro
             # detenido, el sensor alternaba azul/verde y habría contado verde-azul-verde... (corrida 14:22).
             # (01/12/2026) ahora se decide por marca completa: ver ContadorColores.
-            contar = contador_colores.leer(color)
+            d_mov = 0 if (parar_ahora or girando_quieto or a.sin_motores) else ACTIONS[accion][0]
+            if girando_quieto == "empuje":
+                d_mov = dir_empuje
+            avance = (M_ADELANTE if d_mov > 0 else -M_ATRAS) if d_mov else 0.0
+            bloq = contador_colores.bloqueados
+            contar = contador_colores.leer(color, avance)
+            if contador_colores.bloqueados != bloq:
+                eventos.append((round(t, 2), f"{nombre_c}: ignorado (no avanzó {COLOR_DIST_MIN * 100:.0f} cm desde el color anterior)"))
             if contar is not None:
                 color = contar; nombre_c = nombre_color(color)
                 cuentas[nombre_c] += 1

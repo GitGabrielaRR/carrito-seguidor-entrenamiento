@@ -1,0 +1,29 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #8
+Parado: se pidió parar.
+274 pasos (25.3 s), 52.6% en reversa.
+Segmentos de color: rojo 0, verde 1, azul 0, amarillo (bifurcaciones) 2.
+Registro guardado en registros/20261201_142431_corrida008_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.974358974358974, 'negro': 442}, 'der': {'blanco': 17.153846153846153, 'negro': 1112}, 'fecha': '2026-12-01 13:16'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '145', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  adelante-der        56   20.4 %
+  atras-izq           46   16.8 %
+  adelante-izq        45   16.4 %
+  atras-der           43   15.7 %
+  atras-centro        37   13.5 %
+  girando-quieto      34   12.4 %
+  adelante-centro     13    4.7 %
+
+Eventos (6):
+  t    5.91 s  AMARILLO:elegir_rama->der
+  t   10.18 s  VERDE:retroceder
+  t   10.64 s  retroceder: pasó la cinta, vuelve al último negro
+  t   11.90 s  retroceder: pasó la cinta, vuelve al último negro
+  t   12.89 s  retroceder: pasó la cinta, vuelve al último negro
+  t   13.87 s  retroceder: pasó la cinta, vuelve al último negro
