@@ -34,7 +34,12 @@ VARIANTES["predictivo J27"]` (`BUSQUEDA_PI` sigue en 5, `ESPERA_GIRO` 2). Cambia
 **`umbral` 0,349 → 0,25** (ve la cinta con lecturas más bajas), `pasos_tope` 6 → 5, `voltear` 9 → 14, `prep` 1 → 2,
 `prep_max` 2 → 3, `rev_fuerte` 1 → 0, `max_girar` 43 → 46, `otro_e` 0,279 → 0,33, `girar_visto` 7 → 8, `lado_cruce`
 0,213 → 0,195, `pulso_e` 0,6 → 0,585, `contra_de` 0,146 → 0,133, `ver_min` 0,225 → 0,286, `escalar_crece` 2 → 1,
-`lado_ultimo` 0,241 → 0,227. Si en la pista se queda menos "leyendo el mismo lugar" sin zigzaguear más, lo activo.
+`lado_ultimo` 0,241 → 0,227.
+
+**DECIDE LA LAPTOP** (pedido de la usuaria): el desktop lo deja como **recomendación**, no lo activa. Mi recomendación:
+probarlo en la pista (A/B contra el D2) y quedarse con el J27 si se queda menos "leyendo el mismo lugar" sin zigzaguear
+más; si se activa, actualizar `VERSIONES.md` (F3: conductor) y correr `verificar_funciones.py` (ya da TODO OK con el J27
+como variante).
 
 ### ESPERA_GIRO y pausa (TAREA punto 3), simulador recalibrado, 10.000 vueltas
 
