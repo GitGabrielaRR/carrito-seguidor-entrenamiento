@@ -332,59 +332,63 @@ __device__ int pred_call(Pred* c, const Perc* pc) {
 // ------------------------------------------------------------------ bifurcacion_decidida.ConductorBifurcacionDecidida
 enum { F_NADA = 0, F_BUSCAR_ATRAS, F_REVERSA, F_ATRAS_RECTO, F_AVANCE, F_BORDE };
 
+// parámetros de la maniobra (bifurcacion_decidida.PARAMETROS), uno por candidato; orden = sim_gpu.BIF_PARAMS
+enum { B_BUSCAR_ATRAS, B_REVERSA, B_GIRO_REVERSA, B_AVANCE_MIN, B_AVANCE, B_CORTAR, B_VENTANA, B_BUSCA, B_BUSCA_ATRAS, B_MEMORIA, B_UMBRAL, B_COMPROMETIDO, B_ATRAS_RECTO, NBP };
+
 struct Bif {
+    const double* p;
     int lado, fase, n, n_fase, ultimo, perdido;
 };
 
 __device__ void bif_terminar(Bif* b, Pred* c) {
     b->fase = F_NADA;
-    pred_forzar_lado(c, BIF_COMPROMETIDO ? b->lado : b->ultimo);
+    pred_forzar_lado(c, b->p[B_COMPROMETIDO] != 0 ? b->lado : b->ultimo);
 }
 
 __device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
     if (b->fase == F_NADA) return pred_call(c, pc);
     int lado = b->lado;
     b->n += 1; b->n_fase += 1;
-    int ve_l = pc->l >= BIF_UMBRAL, ve_r = pc->r >= BIF_UMBRAL;
+    int ve_l = pc->l >= b->p[B_UMBRAL], ve_r = pc->r >= b->p[B_UMBRAL];
     if (ve_l != ve_r) b->ultimo = ve_l ? 1 : -1;
     double afuera = lado > 0 ? pc->l : pc->r;
     double adentro = lado > 0 ? pc->r : pc->l;
 
     if (b->fase == F_BUSCAR_ATRAS) {
-        if (!pc->is_lost || b->n_fase > BIF_BUSCAR_ATRAS) { b->fase = F_REVERSA; b->n_fase = 1; }
+        if (!pc->is_lost || b->n_fase > b->p[B_BUSCAR_ATRAS]) { b->fase = F_REVERSA; b->n_fase = 1; }
         else return ATR(0);
     }
     if (b->fase == F_REVERSA) {
-        if (b->n_fase > BIF_REVERSA) { b->fase = F_ATRAS_RECTO; b->n_fase = 1; }
-        else return ATR(BIF_GIRO_REVERSA ? -lado : 0);
+        if (b->n_fase > b->p[B_REVERSA]) { b->fase = F_ATRAS_RECTO; b->n_fase = 1; }
+        else return ATR(b->p[B_GIRO_REVERSA] ? -lado : 0);
     }
     if (b->fase == F_ATRAS_RECTO) {
-        if (b->n_fase > BIF_ATRAS_RECTO) { b->fase = F_AVANCE; b->n_fase = 1; }
+        if (b->n_fase > b->p[B_ATRAS_RECTO]) { b->fase = F_AVANCE; b->n_fase = 1; }
         else return ATR(0);
     }
     if (b->fase == F_AVANCE) {
-        int en_borde = afuera < BIF_UMBRAL && BIF_UMBRAL <= adentro;
-        if (b->n_fase > BIF_AVANCE || (BIF_CORTAR && b->n_fase > BIF_AVANCE_MIN && en_borde)) { b->fase = F_BORDE; b->n_fase = 1; }
+        int en_borde = afuera < b->p[B_UMBRAL] && b->p[B_UMBRAL] <= adentro;
+        if (b->n_fase > b->p[B_AVANCE] || (b->p[B_CORTAR] && b->n_fase > b->p[B_AVANCE_MIN] && en_borde)) { b->fase = F_BORDE; b->n_fase = 1; }
         else return ADEL(lado);
     }
     if (b->fase == F_BORDE) {
-        if (b->n >= BIF_VENTANA && !pc->is_lost) {
+        if (b->n >= b->p[B_VENTANA] && !pc->is_lost) {
             bif_terminar(b, c);
             return pred_call(c, pc);
         }
         // (volver = 0: el regreso al último negro no se usa; sim_gpu.py lo comprueba)
         if (pc->is_lost) {
             b->perdido += 1;
-            int hacia = BIF_COMPROMETIDO ? lado : (BIF_MEMORIA ? b->ultimo : lado);
-            if (b->perdido <= BIF_BUSCA) return ADEL(hacia);
-            if (b->perdido <= BIF_BUSCA + BIF_BUSCA_ATRAS) return ATR(-hacia);
+            int hacia = b->p[B_COMPROMETIDO] ? lado : (b->p[B_MEMORIA] ? b->ultimo : lado);
+            if (b->perdido <= b->p[B_BUSCA]) return ADEL(hacia);
+            if (b->perdido <= b->p[B_BUSCA] + b->p[B_BUSCA_ATRAS]) return ATR(-hacia);
             bif_terminar(b, c);
             return pred_call(c, pc);
         }
         b->perdido = 0;
         int giro;
-        if (afuera >= BIF_UMBRAL) giro = lado;
-        else if (adentro < BIF_UMBRAL) giro = BIF_COMPROMETIDO ? 0 : -lado;
+        if (afuera >= b->p[B_UMBRAL]) giro = lado;
+        else if (adentro < b->p[B_UMBRAL]) giro = b->p[B_COMPROMETIDO] ? 0 : -lado;
         else giro = 0;
         return ADEL(giro);
     }
@@ -461,7 +465,7 @@ __device__ void sense(Env* env, double* l_out, double* r_out) {
 
 extern "C" __global__ void correr_vueltas(
     int n_vueltas, int n_semillas, int base,
-    const double* __restrict__ params, const int* __restrict__ espera,
+    const double* __restrict__ params, const int* __restrict__ espera, const double* __restrict__ bparams,
     const int* __restrict__ si, const double* __restrict__ sf,
     const unsigned int* __restrict__ mt0, const double* __restrict__ gn0, const int* __restrict__ hg0,
     const double* __restrict__ pts, const double* __restrict__ alt, const unsigned char* __restrict__ en_bif,
@@ -499,7 +503,7 @@ extern "C" __global__ void correr_vueltas(
     perc.side = I[SI_PSIDE]; perc.last_a = I[SI_PLAST]; perc.n_lost = I[SI_PNLOST]; perc.is_lost = I[SI_PLOST];
 
     Pred pol; pol.p = params + cand * NPAR; pred_reiniciar(&pol);
-    Bif bif; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0; bif.perdido = 0;
+    Bif bif; bif.p = bparams + cand * NBP; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0; bif.perdido = 0;
 
     int bif_avisada[MAXB], bif_tomada[MAXB];
     for (int k = 0; k < MAXB; k++) { bif_avisada[k] = 0; bif_tomada[k] = 0; }

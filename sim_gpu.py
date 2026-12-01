@@ -43,6 +43,11 @@ PARAMS = ["u_e", "kd", "umbral", "pasos_agudo", "pasos_tope", "busqueda", "hueco
           "lado_visto", "atras_recto", "otro_e", "lado_e", "girar_visto", "lado_cruce", "pulso_e", "pulso_n",
           "contra_de", "inercia", "inercia_ad", "ver_min", "pico_min", "escalar_crece", "lado_ultimo",
           "ciclo_seguir"]
+# maniobra de la V (bifurcacion_decidida.PARAMETROS), mismo orden que el enum B_* del kernel. En los candidatos
+# van con el prefijo "bif_" (p. ej. "bif_reversa"); los que falten usan PARAMETROS.
+BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance", "cortar", "ventana", "busca",
+              "busca_atras", "memoria", "umbral", "comprometido", "atras_recto"]
+assert set(BIF_PARAMS) | {"volver"} == set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 3 * MAXB           # enteros por semilla (enum SI_*)
 NSF = 30                     # reales por semilla (enum SF_*)
@@ -73,11 +78,22 @@ def _cp():
 
 
 # ---------------------------------------------------------------- parámetros del conductor
-def vector(params):
-    """params (como en entrenar_todo) -> (vector de NPAR reales, espera_giro). Igual que
-    ConductorPredictivo(**params, razon_ciego=C.V / C.V_REVERSA)."""
+def separar(params):
+    """params -> (params del conductor, espera_giro, cambios a la maniobra de la V)."""
     p = dict(params)
     eg = int(p.pop("espera_giro", ESPERA_GIRO_DEF))
+    bif = {k[4:]: p.pop(k) for k in list(p) if k.startswith("bif_")}
+    return p, eg, bif
+
+
+def vector(params):
+    """params (como en entrenar_todo) -> (vector de NPAR reales, espera_giro, vector de la V). Igual que
+    ConductorPredictivo(**params, razon_ciego=C.V / C.V_REVERSA) envuelto en ConductorBifurcacionDecidida."""
+    p, eg, bif = separar(params)
+    if set(bif) - set(BIF_PARAMS):
+        raise TypeError(f"parámetros desconocidos de la V: {set(bif) - set(BIF_PARAMS)}")
+    bp = dict(BD.PARAMETROS); bp.update({k: v for k, v in bif.items() if v is not None})
+    assert not bp["volver"], "volver = 1 no está en el kernel de la GPU"
     desconocidos = set(p) - set(PARAMS)
     if desconocidos:
         raise TypeError(f"parámetros desconocidos para ConductorPredictivo: {desconocidos}")
@@ -85,14 +101,14 @@ def vector(params):
     if full["lado_e"] is None:
         full["lado_e"] = full["u_e"]
     full["pulso_n"] = max(1, int(full["pulso_n"]))
-    return [float(full[k]) for k in PARAMS], eg
+    return [float(full[k]) for k in PARAMS], eg, [float(bp[k]) for k in BIF_PARAMS]
 
 
 # ---------------------------------------------------------------- semillas (en el procesador)
 def preparar(semilla, rangos):
     """Hace lo mismo que sim_realista.correr hasta justo antes del bucle y devuelve el estado."""
     import simulador
-    assert S.ANTICIPO is None and not S.BIF_PARAMS
+    assert S.ANTICIPO is None
     rng = random.Random(semilla * 7 + 3)
     f = S._sortear(rng, rangos)
     C.OFF_MAX = O.OFF_MAX_REAL
@@ -161,16 +177,10 @@ _kernels = {}
 
 
 def _kernel():
-    BP = BD.PARAMETROS
-    assert not BP["volver"], "volver = 1 no está en el kernel de la GPU"
     defs = dict(
         UMBRAL_PERDIDA=comun.UMBRAL_PERDIDA, UMBRAL_LADO=comun.UMBRAL_LADO, SX=C.SX, SY=C.SY, SY2=C.SY ** 2,
         MEDIO_ANCHO=C.ANCHO_LINEA / 2, DT=C.DT, DS=C.DS, LARGO_EJES=C.L, FRENO=S.FRENO, OFF_MAX=O.OFF_MAX_REAL,
-        LOST_MAX=C.LOST_MAX, PASOS_MAX=C.PASOS_MAX, LARGA=S.LARGA, DEG2RAD=math.pi / 180.0, MAXB=MAXB,
-        BIF_BUSCAR_ATRAS=BP["buscar_atras"], BIF_REVERSA=BP["reversa"], BIF_GIRO_REVERSA=BP["giro_reversa"],
-        BIF_AVANCE_MIN=BP["avance_min"], BIF_AVANCE=BP["avance"], BIF_CORTAR=BP["cortar"], BIF_VENTANA=BP["ventana"],
-        BIF_BUSCA=BP["busca"], BIF_BUSCA_ATRAS=BP["busca_atras"], BIF_MEMORIA=BP["memoria"], BIF_UMBRAL=BP["umbral"],
-        BIF_COMPROMETIDO=BP["comprometido"], BIF_ATRAS_RECTO=BP["atras_recto"])
+        LOST_MAX=C.LOST_MAX, PASOS_MAX=C.PASOS_MAX, LARGA=S.LARGA, DEG2RAD=math.pi / 180.0, MAXB=MAXB)
     cab = "".join(f"#define {k} ({v!r})\n" for k, v in defs.items())
     if cab not in _kernels:
         cp = _cp()
@@ -208,8 +218,9 @@ def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
     datos = _semillas(semillas, rangos, pool)
     sub = _Subidas(datos)
     vecs = [vector(c) for c in cands]
-    params = cp.asarray(np.array([v for v, _ in vecs], np.float64).ravel())
-    espera = cp.asarray(np.array([e for _, e in vecs], np.int32))
+    params = cp.asarray(np.array([v for v, _, _ in vecs], np.float64).ravel())
+    espera = cp.asarray(np.array([e for _, e, _ in vecs], np.int32))
+    bparams = cp.asarray(np.array([b for _, _, b in vecs], np.float64).ravel())
     k = _kernel()
     total = len(cands) * len(semillas)
     salida = np.empty((total, NOUT), np.int32)
@@ -219,7 +230,7 @@ def correr_crudo(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
         out = cp.empty(n * NOUT, np.int32)
         t0 = time.perf_counter()
         k(((n + hilos - 1) // hilos,), (hilos,),
-          (np.int32(n), np.int32(len(semillas)), np.int32(base), params, espera, sub.si, sub.sf, sub.mt, sub.gn,
+          (np.int32(n), np.int32(len(semillas)), np.int32(base), params, espera, bparams, sub.si, sub.sf, sub.mt, sub.gn,
            sub.hg, sub.pts, sub.alt, sub.en_bif, out))
         salida[base:base + n] = cp.asnumpy(out).reshape(n, NOUT)
         dt = time.perf_counter() - t0
@@ -243,13 +254,15 @@ def a_dicts(fila, datos):
     return res
 
 
-def evaluar(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
-    """Lo mismo que [entrenar_todo.evaluar((c, semillas, duro)) for c in cands], en la GPU."""
+def evaluar(cands, semillas, rangos=S.REAL, pool=None, progreso=None, puntaje=None):
+    """Lo mismo que [entrenar_todo.evaluar((c, semillas, duro)) for c in cands], en la GPU.
+    puntaje(res) -> número (por defecto sim_realista.puntaje)."""
+    puntaje = puntaje or S.puntaje
     salida, datos = correr_crudo(cands, semillas, rangos, pool, progreso)
     outs = []
     for c, fila in zip(cands, salida):
         res = a_dicts(fila, datos)
-        out = S.resumen(res); out["puntaje"] = round(S.puntaje(res), 4); out["params"] = c
+        out = S.resumen(res); out["puntaje"] = round(puntaje(res), 4); out["params"] = c
         outs.append(out)
     return outs
 
@@ -258,8 +271,12 @@ def evaluar(cands, semillas, rangos=S.REAL, pool=None, progreso=None):
 def _cpu_job(args):
     params, semilla, rangos, freno = args
     S.FRENO = freno
-    p = dict(params); eg = int(p.pop("espera_giro", ESPERA_GIRO_DEF))
-    return S.correr(p, semilla, rangos=rangos, espera_giro=eg)
+    p, eg, bif = separar(params)
+    S.BIF_PARAMS = bif
+    try:
+        return S.correr(p, semilla, rangos=rangos, espera_giro=eg)
+    finally:
+        S.BIF_PARAMS = {}
 
 
 CAMPOS = ["ok", "avance", "pasos", "frev", "largas", "atascos", "perdidas", "seguir", "cruces", "rama", "n_rev",
@@ -274,6 +291,10 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
     actual = dict(S.conductor_actual(), espera_giro=2); actual.setdefault("ciclo_seguir", 3)
     cands = [actual, dict(actual, ciclo_seguir=10)] + [E.vecino(actual, rng, 0.15) for _ in range(n_cands // 2 - 1)]
     cands += [E.sortear(rng) for _ in range(n_cands - len(cands))]
+    # la mitad con la maniobra de la V cambiada al azar (como la entrena entrenar_todo --entrenar-v)
+    for c in cands[len(cands) // 2:]:
+        c.update({"bif_" + k: (round(rng.uniform(a, b), 3) if t == "real" else rng.randint(a, b))
+                  for k, (t, a, b) in E.ESPACIO_V.items()})
     todo_ok = True
     with Pool(procesos or os.cpu_count()) as pool:
         for nombre, rangos in (("normal", S.REAL), ("duro", E.DURO)):
