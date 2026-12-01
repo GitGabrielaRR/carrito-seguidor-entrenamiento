@@ -1,0 +1,581 @@
+{
+ "res": {
+  "ACTUAL": {
+   "real": {
+    "completa": 0.9013333333333333,
+    "avance": 0.9578616034443762,
+    "pasos": 1121.9068047337278,
+    "reversa": 0.31520456315374396,
+    "largas": 0.058666666666666666,
+    "atascos": 2.3346666666666667,
+    "perdidas_100": 15.320947304539837,
+    "cruces_100": 6.969700293199383,
+    "rama": 0.574,
+    "puntaje": 0.4743
+   },
+   "duro": {
+    "completa": 0.851,
+    "avance": 0.9276684348209748,
+    "pasos": 1364.0317273795536,
+    "reversa": 0.3410362180235552,
+    "largas": 0.08,
+    "atascos": 3.97,
+    "perdidas_100": 19.78529525228473,
+    "cruces_100": 8.359384353424767,
+    "rama": 0.527,
+    "puntaje": 0.1832
+   },
+   "genericas": {
+    "curvas (aleatorio)": [
+     0.925,
+     0,
+     0.503
+    ],
+    "esquinas (aleatorio)": [
+     0.55,
+     1,
+     0.616
+    ],
+    "foto (aleatorio)": [
+     1.0,
+     0,
+     0.441
+    ],
+    "mixta (aleatorio)": [
+     0.875,
+     1,
+     0.53
+    ],
+    "S 90\u00b0 (aleatorio)": [
+     0.975,
+     1,
+     0.509
+    ],
+    "S 45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.297
+    ],
+    "U angosta (aleatorio)": [
+     0.075,
+     8,
+     0.635
+    ],
+    "S 90\u00b0/45\u00b0 (aleatorio)": [
+     0.95,
+     0,
+     0.51
+    ],
+    "hueco en recta (aleatorio)": [
+     0.975,
+     1,
+     0.338
+    ],
+    "hueco tras esquina (aleatorio)": [
+     1.0,
+     0,
+     0.385
+    ]
+   }
+  },
+  "F0": {
+   "real": {
+    "completa": 0.9406666666666667,
+    "avance": 0.9737961756530473,
+    "pasos": 1089.553508150248,
+    "reversa": 0.3174979737890993,
+    "largas": 0.052,
+    "atascos": 1.636,
+    "perdidas_100": 17.54573393302921,
+    "cruces_100": 6.0906167537365254,
+    "rama": 0.6073333333333333,
+    "puntaje": 0.5996
+   },
+   "duro": {
+    "completa": 0.933,
+    "avance": 0.9657907742941582,
+    "pasos": 1270.7867095391211,
+    "reversa": 0.3336380811093359,
+    "largas": 0.064,
+    "atascos": 2.673,
+    "perdidas_100": 21.40392927702506,
+    "cruces_100": 7.331541524174381,
+    "rama": 0.574,
+    "puntaje": 0.3837
+   },
+   "genericas": {
+    "curvas (aleatorio)": [
+     0.8,
+     0,
+     0.537
+    ],
+    "esquinas (aleatorio)": [
+     0.35,
+     0,
+     0.622
+    ],
+    "foto (aleatorio)": [
+     0.975,
+     0,
+     0.485
+    ],
+    "mixta (aleatorio)": [
+     0.725,
+     0,
+     0.558
+    ],
+    "S 90\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.514
+    ],
+    "S 45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.341
+    ],
+    "U angosta (aleatorio)": [
+     0.15,
+     1,
+     0.633
+    ],
+    "S 90\u00b0/45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.542
+    ],
+    "hueco en recta (aleatorio)": [
+     1.0,
+     0,
+     0.357
+    ],
+    "hueco tras esquina (aleatorio)": [
+     1.0,
+     0,
+     0.427
+    ]
+   }
+  },
+  "F1": {
+   "real": {
+    "completa": 0.9573333333333334,
+    "avance": 0.9814132173900826,
+    "pasos": 1133.293175487465,
+    "reversa": 0.3220448222936352,
+    "largas": 0.04933333333333333,
+    "atascos": 1.5786666666666667,
+    "perdidas_100": 18.506598004505953,
+    "cruces_100": 5.8384637759483935,
+    "rama": 0.6133333333333333,
+    "puntaje": 0.6064
+   },
+   "duro": {
+    "completa": 0.949,
+    "avance": 0.9739005616448807,
+    "pasos": 1304.9336143308747,
+    "reversa": 0.335616486743398,
+    "largas": 0.063,
+    "atascos": 2.465,
+    "perdidas_100": 22.147660747980066,
+    "cruces_100": 7.140403502830326,
+    "rama": 0.599,
+    "puntaje": 0.4166
+   },
+   "genericas": {
+    "curvas (aleatorio)": [
+     0.875,
+     0,
+     0.54
+    ],
+    "esquinas (aleatorio)": [
+     0.475,
+     1,
+     0.621
+    ],
+    "foto (aleatorio)": [
+     0.975,
+     0,
+     0.478
+    ],
+    "mixta (aleatorio)": [
+     0.75,
+     1,
+     0.567
+    ],
+    "S 90\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.522
+    ],
+    "S 45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.339
+    ],
+    "U angosta (aleatorio)": [
+     0.175,
+     0,
+     0.631
+    ],
+    "S 90\u00b0/45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.541
+    ],
+    "hueco en recta (aleatorio)": [
+     1.0,
+     0,
+     0.375
+    ],
+    "hueco tras esquina (aleatorio)": [
+     1.0,
+     0,
+     0.431
+    ]
+   }
+  },
+  "F2": {
+   "real": {
+    "completa": 0.9466666666666667,
+    "avance": 0.975942587698026,
+    "pasos": 1112.8394366197183,
+    "reversa": 0.3173234911837555,
+    "largas": 0.043333333333333335,
+    "atascos": 1.58,
+    "perdidas_100": 17.475774459322043,
+    "cruces_100": 6.087854099988587,
+    "rama": 0.6313333333333333,
+    "puntaje": 0.6072
+   },
+   "duro": {
+    "completa": 0.938,
+    "avance": 0.9689956023839157,
+    "pasos": 1300.1631130063965,
+    "reversa": 0.3335117169674362,
+    "largas": 0.056,
+    "atascos": 2.611,
+    "perdidas_100": 21.41879839824638,
+    "cruces_100": 7.371218579195828,
+    "rama": 0.599,
+    "puntaje": 0.3977
+   },
+   "genericas": {
+    "curvas (aleatorio)": [
+     0.825,
+     0,
+     0.544
+    ],
+    "esquinas (aleatorio)": [
+     0.35,
+     1,
+     0.624
+    ],
+    "foto (aleatorio)": [
+     0.975,
+     0,
+     0.488
+    ],
+    "mixta (aleatorio)": [
+     0.775,
+     0,
+     0.565
+    ],
+    "S 90\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.518
+    ],
+    "S 45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.348
+    ],
+    "U angosta (aleatorio)": [
+     0.125,
+     1,
+     0.632
+    ],
+    "S 90\u00b0/45\u00b0 (aleatorio)": [
+     0.95,
+     0,
+     0.57
+    ],
+    "hueco en recta (aleatorio)": [
+     1.0,
+     0,
+     0.368
+    ],
+    "hueco tras esquina (aleatorio)": [
+     1.0,
+     0,
+     0.437
+    ]
+   }
+  },
+  "F3": {
+   "real": {
+    "completa": 0.93,
+    "avance": 0.9681256715099391,
+    "pasos": 1119.2351254480286,
+    "reversa": 0.3193599420028077,
+    "largas": 0.056666666666666664,
+    "atascos": 1.6826666666666668,
+    "perdidas_100": 18.261955522113535,
+    "cruces_100": 5.937526126578045,
+    "rama": 0.6006666666666667,
+    "puntaje": 0.5805
+   },
+   "duro": {
+    "completa": 0.917,
+    "avance": 0.9627026450522145,
+    "pasos": 1298.2431842966193,
+    "reversa": 0.3346673842464696,
+    "largas": 0.075,
+    "atascos": 2.585,
+    "perdidas_100": 21.968117060400782,
+    "cruces_100": 7.055467914373208,
+    "rama": 0.589,
+    "puntaje": 0.3912
+   },
+   "genericas": {
+    "curvas (aleatorio)": [
+     0.9,
+     0,
+     0.537
+    ],
+    "esquinas (aleatorio)": [
+     0.4,
+     1,
+     0.62
+    ],
+    "foto (aleatorio)": [
+     0.95,
+     0,
+     0.477
+    ],
+    "mixta (aleatorio)": [
+     0.75,
+     1,
+     0.56
+    ],
+    "S 90\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.521
+    ],
+    "S 45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.341
+    ],
+    "U angosta (aleatorio)": [
+     0.175,
+     1,
+     0.631
+    ],
+    "S 90\u00b0/45\u00b0 (aleatorio)": [
+     1.0,
+     0,
+     0.545
+    ],
+    "hueco en recta (aleatorio)": [
+     1.0,
+     0,
+     0.367
+    ],
+    "hueco tras esquina (aleatorio)": [
+     1.0,
+     0,
+     0.437
+    ]
+   }
+  }
+ },
+ "cands": {
+  "ACTUAL": {
+   "u_e": 0.221,
+   "umbral": 0.44,
+   "kd": 0.8,
+   "busqueda": 6,
+   "pasos_agudo": 1,
+   "pasos_tope": 4,
+   "hueco": 3,
+   "voltear": 8,
+   "prep": 2,
+   "prep_max": 1,
+   "escalar": 4,
+   "rev_fuerte": 2,
+   "girar_fuerte": 7,
+   "max_reversa": 16,
+   "salir_otro": 3,
+   "max_girar": 40,
+   "min_reversa": 2,
+   "min_girar": 2,
+   "extra_reversa": 0,
+   "salir_girar": 1,
+   "lado_visto": 0,
+   "otro_e": 0.289,
+   "girar_visto": 6,
+   "lado_cruce": 0.214,
+   "atras_recto": 1,
+   "pulso_e": 1.01,
+   "pulso_n": 2,
+   "contra_de": 0.167,
+   "inercia": 0,
+   "inercia_ad": 0,
+   "ver_min": 0.3,
+   "pico_min": 0.247,
+   "escalar_crece": 2,
+   "lado_ultimo": 0.15,
+   "espera_giro": 3
+  },
+  "F0": {
+   "u_e": 0.204,
+   "umbral": 0.379,
+   "kd": 0.8,
+   "busqueda": 6,
+   "pasos_agudo": 2,
+   "pasos_tope": 4,
+   "hueco": 3,
+   "voltear": 8,
+   "prep": 2,
+   "prep_max": 2,
+   "escalar": 4,
+   "rev_fuerte": 1,
+   "girar_fuerte": 9,
+   "max_reversa": 16,
+   "salir_otro": 1,
+   "max_girar": 44,
+   "min_reversa": 1,
+   "min_girar": 1,
+   "extra_reversa": 0,
+   "salir_girar": 2,
+   "lado_visto": 1,
+   "otro_e": 0.26,
+   "girar_visto": 5,
+   "lado_cruce": 0.23,
+   "atras_recto": 0,
+   "pulso_e": 0.6,
+   "pulso_n": 2,
+   "contra_de": 0.137,
+   "inercia": 0,
+   "inercia_ad": 0,
+   "ver_min": 0.386,
+   "pico_min": 0.247,
+   "escalar_crece": 2,
+   "lado_ultimo": 0.159,
+   "espera_giro": 2
+  },
+  "F1": {
+   "u_e": 0.204,
+   "umbral": 0.361,
+   "kd": 0.8,
+   "busqueda": 5,
+   "pasos_agudo": 2,
+   "pasos_tope": 5,
+   "hueco": 3,
+   "voltear": 9,
+   "prep": 2,
+   "prep_max": 1,
+   "escalar": 4,
+   "rev_fuerte": 3,
+   "girar_fuerte": 9,
+   "max_reversa": 17,
+   "salir_otro": 1,
+   "max_girar": 44,
+   "min_reversa": 2,
+   "min_girar": 1,
+   "extra_reversa": 0,
+   "salir_girar": 1,
+   "lado_visto": 0,
+   "otro_e": 0.289,
+   "girar_visto": 5,
+   "lado_cruce": 0.207,
+   "atras_recto": 0,
+   "pulso_e": 1.01,
+   "pulso_n": 2,
+   "contra_de": 0.137,
+   "inercia": 0,
+   "inercia_ad": 0,
+   "ver_min": 0.386,
+   "pico_min": 0.247,
+   "escalar_crece": 2,
+   "lado_ultimo": 0.153,
+   "espera_giro": 2
+  },
+  "F2": {
+   "u_e": 0.204,
+   "umbral": 0.379,
+   "kd": 0.8,
+   "busqueda": 5,
+   "pasos_agudo": 2,
+   "pasos_tope": 5,
+   "hueco": 3,
+   "voltear": 8,
+   "prep": 2,
+   "prep_max": 1,
+   "escalar": 4,
+   "rev_fuerte": 2,
+   "girar_fuerte": 9,
+   "max_reversa": 16,
+   "salir_otro": 1,
+   "max_girar": 44,
+   "min_reversa": 1,
+   "min_girar": 1,
+   "extra_reversa": 0,
+   "salir_girar": 2,
+   "lado_visto": 1,
+   "otro_e": 0.289,
+   "girar_visto": 5,
+   "lado_cruce": 0.214,
+   "atras_recto": 0,
+   "pulso_e": 0.6,
+   "pulso_n": 2,
+   "contra_de": 0.137,
+   "inercia": 0,
+   "inercia_ad": 0,
+   "ver_min": 0.412,
+   "pico_min": 0.247,
+   "escalar_crece": 1,
+   "lado_ultimo": 0.157,
+   "espera_giro": 2
+  },
+  "F3": {
+   "u_e": 0.181,
+   "umbral": 0.501,
+   "kd": 0.738,
+   "busqueda": 5,
+   "pasos_agudo": 2,
+   "pasos_tope": 5,
+   "hueco": 2,
+   "voltear": 9,
+   "prep": 1,
+   "prep_max": 1,
+   "escalar": 3,
+   "rev_fuerte": 3,
+   "girar_fuerte": 7,
+   "max_reversa": 17,
+   "salir_otro": 3,
+   "max_girar": 37,
+   "min_reversa": 3,
+   "min_girar": 1,
+   "extra_reversa": 0,
+   "salir_girar": 2,
+   "lado_visto": 0,
+   "otro_e": 0.289,
+   "girar_visto": 7,
+   "lado_cruce": 0.189,
+   "atras_recto": 0,
+   "pulso_e": 0.593,
+   "pulso_n": 3,
+   "contra_de": 0.116,
+   "inercia": 0,
+   "inercia_ad": 0,
+   "ver_min": 0.289,
+   "pico_min": 0.247,
+   "escalar_crece": 1,
+   "lado_ultimo": 0.133,
+   "espera_giro": 2
+  }
+ }
+}

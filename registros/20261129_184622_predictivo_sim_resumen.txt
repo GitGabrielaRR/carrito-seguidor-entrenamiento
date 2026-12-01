@@ -1,0 +1,23 @@
+RESUMEN DE LA CORRIDA
+========================================
+Parado: COMPLETÓ la pista.
+997 pasos (49.9 s), 45.2% en reversa.
+Segmentos de color: rojo 0, verde 0, azul 0, amarillo (bifurcaciones) 3.
+Bifurcaciones: tomó la rama pedida en 3 de 3.
+Registro guardado en registros\20261129_184622_predictivo_sim.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq | SIMULADOR
+Calibración de la cinta: {'izq': {'blanco': 3800, 'negro': 400}, 'der': {'blanco': 3800, 'negro': 400}}
+Ajustes del ESP32: (no llegaron)
+
+Acciones (pasos y % del total):
+  atras-der          352   35.3 %
+  adelante-izq       309   31.0 %
+  adelante-centro    146   14.6 %
+  atras-izq           99    9.9 %
+  adelante-der        91    9.1 %
+
+Eventos (3):
+  t    4.10 s  AMARILLO:elegir_rama->izq
+  t   12.25 s  AMARILLO:elegir_rama->izq
+  t   36.50 s  AMARILLO:elegir_rama->izq

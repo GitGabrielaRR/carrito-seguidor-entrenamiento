@@ -1,0 +1,35 @@
+RESUMEN DE LA CORRIDA
+========================================
+Parado: se salió de la pista (simulador).
+400 pasos (20.0 s), 30.8% en reversa.
+Segmentos de color: rojo 0, verde 0, azul 0, amarillo (bifurcaciones) 0.
+Bifurcaciones: tomó la rama pedida en 0 de 3.
+Registro guardado en registros\20261130_174907_predictivo_sim.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq | SIMULADOR
+Calibración de la cinta: {'izq': {'blanco': 3800, 'negro': 400}, 'der': {'blanco': 3800, 'negro': 400}}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: (no llegaron)
+
+Acciones (pasos y % del total):
+  adelante-der       176   44.0 %
+  girando-quieto      51   12.8 %
+  atras-der           46   11.5 %
+  atras-izq           42   10.5 %
+  empuje              30    7.5 %
+  adelante-centro     25    6.2 %
+  adelante-izq        19    4.8 %
+  atras-centro        11    2.8 %
+
+Eventos (11):
+  t    5.35 s  PEGADO: frenar 1 paso para volver a dar impulso
+  t    5.90 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    6.45 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    7.00 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    7.55 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    8.10 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    8.65 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    9.20 s  PEGADO otra vez: 3 pasos al otro sentido
+  t    9.75 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   10.30 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   10.85 s  PEGADO otra vez: 3 pasos al otro sentido

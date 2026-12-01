@@ -1,0 +1,247 @@
+"""Simulador REALISTA de la pista real (30/11/2026, noche): lo de simulador.py + lo que tiene la vida real.
+
+Sobre la copia de la pista de la foto (optimizar_pista_real.pista_real) agrega:
+  - el ciclo de la Pi tal como corre en pi_conducir.py: al cambiar entre adelante y reversa, primero FRENA
+    girando las ruedas (ESPERA_GIRO pasos), después ejecuta la acción decidida (el conductor espera en la pausa);
+  - fricción: velocidad que varía en cada paso y llantas que patinan un poco al girar (el carro gira menos);
+  - relieves: pequeños golpes que tuercen el rumbo;
+  - el carro que SE PEGA a veces al arrancar con las ruedas giradas (hasta que cambia de sentido o frena;
+    con el detector de pi_conducir: si está pegado 8 pasos con la cinta a medias, frena 1 paso);
+  - brillo de la pista que cambia por zonas (reflejos) y la calibración que no coincide del todo;
+  - ruido de los sensores y retardo de las órdenes.
+Los rangos se ajustaron para que, con el conductor de la noche del 30/11, salgan las mismas estadísticas que
+las corridas reales (reversa ~49 %, ~14 pérdidas y ~8 cruces bruscos de la cinta por 100 pasos siguiéndola).
+
+    py sim_realista.py --calibrar      # compara las estadísticas con las del carro real
+"""
+import math
+import os
+import random
+import sys
+
+AQUI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, AQUI)
+
+import config_carro as C  # noqa: E402
+
+# rangos de la física y de las imperfecciones (se sortean por corrida)
+REAL = dict(
+    tau=(0.15, 0.45), sig=(0.005, 0.010), der=(0.65, 1.0), v=(0.82, 0.95), v_rev=(0.82, 0.95),
+    dmax=(0.85, 1.10), t_dir=(0.7, 2.0), ruido=(0.02, 0.05),
+    friccion=(0.03, 0.10),        # variación de la velocidad en cada paso (fracción)
+    patina=(0.80, 1.00),          # cuánto del giro "teórico" hace de verdad (llantas que patinan)
+    golpe=(0.15, 0.6),            # desviación del rumbo por paso por los relieves, grados
+    golpe_grande=(0.0, 0.03),     # probabilidad por paso de un golpe grande (2-5°)
+    pega=(0.0, 0.25),             # probabilidad de pegarse al arrancar con las ruedas giradas
+    brillo_min=(0.55, 1.0),       # la cinta se lee con esta fracción en las zonas con reflejo
+    calib=(0.75, 1.10),           # desajuste general de la calibración del negro
+    retardo=(0, 1),
+    # calibrado con las corridas reales del 30/11 (21:33-22:15): con esto salen ~15 pérdidas y ~7 cruces bruscos
+    # de la cinta por 100 pasos siguiéndola (real: 14,1 y 8,0). Las lecturas reales saltan ±0,3 de un paso al otro.
+    vibra=(0.35, 0.55),           # vibración: la lectura de cada sensor se multiplica por (1 ± esto) en cada paso
+    corre=(0.003, 0.005),         # vibración lateral del sensor, m (se suma a su posición en cada paso)
+)
+ESPERA_GIRO = 3
+FRENO = 0.6      # fracción de la velocidad que queda en cada paso de freno (01/12: calibrar con las reversas reales)
+LARGA = 31       # una reversa de más de estos pasos cuenta como 'larga'
+BIF_PARAMS = {}  # cambios a la maniobra de la V (bifurcacion_decidida.PARAMETROS)
+ANTICIPO = None  # (min, max) m: dónde avisa la V (en la pista real el amarillo deja los sensores ~26 cm antes)
+
+
+def _sortear(rng, rangos=REAL):
+    f = {}
+    for k, (a, b) in rangos.items():
+        f[k] = rng.randint(a, b) if isinstance(a, int) and isinstance(b, int) else rng.uniform(a, b)
+    return f
+
+
+def correr(params, semilla, rangos=REAL, espera_giro=ESPERA_GIRO, stats=False, verde=None):
+    """verde = (paso, fábrica): en ese paso empieza la acción retroceder del verde con el objeto que da fábrica()
+    (interfaz de pi_conducir.RetrocesoVerde: paso(perc, n, tiempo_acabado) -> (accion, lenta, extra) o None)."""
+    import simulador
+    import conductor_predictivo as CP
+    import optimizar_pista_real as O
+    from bifurcacion_decidida import ConductorBifurcacionDecidida
+    from comun import ACTIONS
+    rng = random.Random(semilla * 7 + 3)
+    f = _sortear(rng, rangos)
+    C.OFF_MAX = O.OFF_MAX_REAL
+    env = simulador.Env(semilla, aleatorio=False)
+    if ANTICIPO is not None:
+        C.BIF_ANTICIPO = random.Random(semilla * 17 + 9).uniform(*ANTICIPO)
+    env.reset(pista=O.pista_real(random.Random(semilla * 13 + 5)))
+    v_ad = C.V * f["v"]; v_at = C.V_REVERSA * f["v_rev"]
+    dmax = math.radians(C.DMAX_GRADOS) * f["dmax"]; dmax_der = dmax * f["der"]
+    env.sig = f["sig"]; env.ruido = f["ruido"]
+    t_tope = C.T_DIRECCION_TOPE * f["t_dir"]; t_centro = C.T_DIRECCION_CENTRO * f["t_dir"]
+    tau = f["tau"]; L = C.L
+    # brillo por zonas: suma de dos ondas a lo largo de la pista
+    fases = [rng.uniform(0, 6.28) for _ in range(2)]; largos = [rng.uniform(0.3, 1.2) for _ in range(2)]
+    def brillo(idx):
+        s = idx * C.DS
+        w = 0.5 + 0.25 * math.sin(6.28 * s / largos[0] + fases[0]) + 0.25 * math.sin(6.28 * s / largos[1] + fases[1])
+        return f["calib"] * (1 - (1 - f["brillo_min"]) * w)
+    def leer():
+        if f["corre"] > 0:                          # el sensor se mueve de lado con la vibración
+            dy = rng.gauss(0, f["corre"]); x0, y0 = env.x, env.y
+            env.x -= dy * math.sin(env.th); env.y += dy * math.cos(env.th)
+            l, r = env._sense(); env.x, env.y = x0, y0
+        else:
+            l, r = env._sense()
+        b = brillo(env.idx)
+        return tuple(min(1.0, max(0.0, x * b * (1 + rng.gauss(0, f["vibra"])) + rng.gauss(0, 0.01))) for x in (l, r))
+    l, r = leer(); env.perc.reiniciar(l, r)
+    pol = ConductorBifurcacionDecidida(CP.ConductorPredictivo(**params, razon_ciego=C.V / C.V_REVERSA), **BIF_PARAMS)
+    pol.reiniciar()
+    cola = [(1, 0)] * f["retardo"]
+    retro = None; t_fin = 0; lenta = False; v_info = dict(verde_off_max=0.0, verde_fin_perdida=None, verde_atras=0,
+                                                         verde_salio=False, verde_activa=False)
+    pre = 0; pendiente = False; d_ant = 0; g_ant = 0; a = ACTIONS.index((1, 0))
+    v_real = 0.0; delta = 0.0; pegado = False; n_pegado = 0; d_cmd_ant = 0
+    done = ok = False; t = 0; rev = 0; seguidas = 0; largas = 0; atascos = 0; eps = []
+    ref_idx, ref_t = env.idx, 0
+    perdidas = 0; seguir = 0; cruces = 0; e_prev = None; vis_prev = True
+    while not done:
+        if verde is not None and t == verde[0]:
+            retro = verde[1](); t_fin = t + int(3.0 / C.DT); v_info["verde_activa"] = True
+        if not pre and not pendiente:
+            if retro is not None:
+                rr = retro.paso(env.perc, t, tiempo_acabado=t >= t_fin)
+                if rr is None:
+                    retro = None; lenta = False; v_info["verde_fin_perdida"] = env.perc.is_lost
+                    a = pol(env.perc)
+                else:
+                    a, lenta, extra = rr; t_fin += extra
+            else:
+                a = pol(env.perc)
+        d_n, g_n = ACTIONS[a]
+        if not pre and not pendiente and espera_giro and d_ant != 0 and d_n != d_ant:
+            pre = espera_giro
+        if pre:
+            cmd = (0, g_n); pre -= 1; g_ant = g_n
+            if not pre:
+                pendiente = True
+        else:
+            cmd = (d_n, g_n); d_ant, g_ant = d_n, g_n; pendiente = False
+        cola.append(cmd); d, g = cola.pop(0)
+        # dirección
+        objetivo = g * (dmax if g >= 0 else dmax_der)
+        vel = dmax / (t_tope if g != 0 else t_centro)
+        delta += max(-vel * C.DT, min(vel * C.DT, objetivo - delta))
+        # tracción: impulso al cambiar de sentido; pegarse al arrancar con las ruedas giradas
+        if d != d_cmd_ant:
+            pegado = False; n_pegado = 0
+            if d != 0 and abs(v_real) < 0.03 and g != 0 and rng.random() < f["pega"]:
+                pegado = True
+        d_cmd_ant = d
+        if pegado:
+            n_pegado += 1
+            if n_pegado >= 8:                       # el detector de pi_conducir: frenar 1 paso
+                pegado = False; n_pegado = 0; d_cmd_ant = 0
+        v_ped = 0.0 if (d == 0 or pegado) else d * (v_ad if d > 0 else v_at * (0.8 if lenta and retro is not None else 1.0)) * (1 + rng.gauss(0, f["friccion"]))
+        if retro is not None:
+            v_info["verde_off_max"] = max(v_info["verde_off_max"], env.off); v_info["verde_atras"] += d < 0
+            v_info["verde_salio"] |= env.off > C.OFF_MAX
+        v_real += (v_ped - v_real) * (1 - math.exp(-C.DT / tau))
+        if d == 0:
+            v_real *= FRENO                         # el freno corto del TB6612 (en el carro real sigue rodando un poco)
+        env.x += v_real * math.cos(env.th) * C.DT; env.y += v_real * math.sin(env.th) * C.DT
+        golpe = rng.gauss(0, f["golpe"])
+        if rng.random() < f["golpe_grande"]:
+            golpe += rng.choice([-1, 1]) * rng.uniform(2, 5)
+        env.th += v_real / L * math.tan(delta) * C.DT * f["patina"] + math.radians(golpe) * min(1.0, abs(v_real) / 0.3)
+        l, r = leer()
+        if not pre and not pendiente:
+            env.perc.actualizar(l, r, a)
+        t += 1
+        # bifurcaciones (como Env.step)
+        env.aviso_bif = None
+        for k, (i0, im, i1) in enumerate(env.tr.bifs):
+            if not env.bif_avisada[k] and env.idx >= env.bif_aviso_idx[k]:
+                env.bif_avisada[k] = True; env.aviso_bif = env.bif_lado[k]
+            if env.bif_tomada[k] == 0 and env.idx >= im:
+                env.bif_tomada[k] = env.rama
+        if env.aviso_bif is not None:
+            pol.avisar(env.aviso_bif)
+        # métricas
+        atras = d < 0
+        rev += atras
+        if seguidas and not atras:
+            eps.append(seguidas)
+        seguidas = seguidas + 1 if atras else 0
+        largas += seguidas == LARGA
+        if (env.idx - ref_idx) * C.DS >= 0.05:
+            ref_idx, ref_t = env.idx, t
+        elif t - ref_t >= 60:
+            atascos += 1; ref_idx, ref_t = env.idx, t
+        vis = not env.perc.is_lost
+        if d > 0 and vis:
+            seguir += 1
+        if vis_prev and not vis:
+            perdidas += 1
+        if vis and e_prev is not None and abs(e_prev) > 0.25 and abs(env.perc.e) > 0.25 and e_prev * env.perc.e < 0:
+            cruces += 1
+        e_prev = env.perc.e if vis else None; vis_prev = vis
+        env.lost = 0 if vis else env.lost + 1
+        if env.idx >= len(env.tr) - 5:
+            done = ok = True
+        elif env.off > C.OFF_MAX or env.lost > C.LOST_MAX or t >= C.PASOS_MAX:
+            done = True
+    rama = [tk == lb for lb, tk in zip(env.bif_lado, env.bif_tomada) if tk != 0]
+    res = dict(ok=ok, avance=env.idx / len(env.tr), pasos=t, frev=rev / max(1, t), largas=largas, atascos=atascos,
+               perdidas=perdidas, seguir=seguir, cruces=cruces, rama=sum(rama), n_bif=len(env.bif_lado),
+               n_rev=len(eps), pasos_rev=sum(eps), rev16=sum(x >= 16 for x in eps), rev_cm=sum(eps) * C.DT * v_at * 100,
+               **v_info)
+    return res
+
+
+def resumen(res):
+    n = len(res); okn = sum(r["ok"] for r in res)
+    seg = sum(r["seguir"] for r in res)
+    return dict(completa=okn / n, avance=sum(r["avance"] for r in res) / n,
+                pasos=sum(r["pasos"] for r in res if r["ok"]) / max(1, okn),
+                reversa=sum(r["pasos"] * r["frev"] for r in res) / max(1, sum(r["pasos"] for r in res)),
+                largas=sum(r["largas"] for r in res) / n, atascos=sum(r["atascos"] for r in res) / n,
+                perdidas_100=100 * sum(r["perdidas"] for r in res) / max(1, seg),
+                cruces_100=100 * sum(r["cruces"] for r in res) / max(1, seg),
+                rama=sum(r["rama"] for r in res) / max(1, sum(r["n_bif"] for r in res)),
+                rev_media=sum(r["pasos_rev"] for r in res) / max(1, sum(r["n_rev"] for r in res)),
+                rev_tope=sum(r["rev16"] for r in res) / max(1, sum(r["n_rev"] for r in res)),
+                rev_cm_vuelta=sum(r["rev_cm"] for r in res) / n)
+
+
+def puntaje(res):
+    s = 0.0
+    for r in res:
+        base = (1 + 0.5 * max(0.0, 1 - r["pasos"] / 1800) - 0.8 * r["frev"]) if r["ok"] else 0.5 * r["avance"]
+        cr = r["cruces"] / max(1, r["seguir"])
+        s += base - 0.08 * min(r["largas"], 5) - 0.15 * min(r["atascos"], 5) - 1.0 * cr
+    return s / len(res)
+
+
+def _uno(args):
+    params, s, rangos = args
+    return correr(params, s, rangos)
+
+
+def evaluar(params, semillas, rangos=REAL, pool=None):
+    jobs = [(params, s, rangos) for s in semillas]
+    res = pool.map(_uno, jobs) if pool else [_uno(j) for j in jobs]
+    out = resumen(res); out["puntaje"] = puntaje(res)
+    return out
+
+
+def conductor_actual():
+    import conductor_predictivo as CP
+    import optimizar_pista_real as O
+    c = CP.crear("predictivo", busqueda=C.BUSQUEDA_PI, inercia=0)
+    return {k: getattr(c, k) for k in list(O.ESPACIO) + ["lado_ultimo"]}
+
+
+if __name__ == "__main__":
+    from multiprocessing import Pool
+    if "--calibrar" in sys.argv:
+        with Pool(os.cpu_count()) as p:
+            r = evaluar(conductor_actual(), list(range(500, 700)), pool=p)
+        print({k: (round(v, 3) if isinstance(v, float) else v) for k, v in r.items()})
+        print("real (corridas 21:33-22:15): reversa 0.49, perdidas_100 14.1, cruces_100 8.0")

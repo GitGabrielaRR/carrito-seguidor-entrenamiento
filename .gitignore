@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+# compilados del Arduino IDE / arduino-cli (pesan ~50 MB y tienen rutas de la laptop)
+esp32/*/build/
+*.bin
+*.elf
+*.zip
+# pruebas rápidas del entrenamiento
+resultados_desktop/*_rapido/
