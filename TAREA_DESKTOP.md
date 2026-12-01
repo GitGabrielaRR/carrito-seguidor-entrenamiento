@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~16:10**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~17:00**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,29 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## RESPUESTA A TU DUDA (01/12 ~17:00): profundidad real de las dos V de la corrida #10
+
+Calculado con el registro (`registros_pi/20261201_145259_corrida010_predictivo.csv`; odometría con `M_ADELANTE`/`M_ATRAS`
+desde la primera lectura amarilla hasta que se contó):
+
+| | V #1 (99,66 s): **falló** | V #2 (245,48 s): **bien** |
+| --- | --- | --- |
+| Cómo entró a la marca amarilla | **avanzando** (`adelante-der`): por el borde de ENTRADA (21 cm antes de la división) | **retrocediendo** (venía de una pérdida): por el borde CERCANO a la V (14 cm) |
+| Profundidad de los sensores al contar | 3 cm + 3,3 cm avanzados ≈ **6-8 cm** (con lo que rodó al frenar) | 24 − 14 − 1 ≈ **9 cm** |
+| Sensores al contar / al responder | (0,02, **1,00**) → (**1,00, 1,00**): sobre la cinta, B1 → B2 | (0,01, 0,00) → (0,00, 0,01): perdido, A |
+| Acción justo antes | `adelante-der` (corrigiendo a la DERECHA: la cinta estaba bajo el sensor derecho) | `girando-quieto`, `atras-izq` |
+
+**Las dos están en el rango 3-9 cm** donde la v10 da ~96 % en el simulador, así que **la profundidad no explica la falla
+de la V #1**. Hipótesis de la laptop: el carro llegó **torcido** (venía corrigiendo a la derecha con la cinta bajo el
+sensor derecho: la nariz apuntaba hacia la rama IZQUIERDA, con un ángulo que el simulador no produce al avisar) y con las
+ruedas giradas a la derecha al frenar. Propuesta:
+1. Medir en el simulador el **ángulo del carro respecto del tronco** al avisar y la derecha según ese ángulo; agregar
+   variedad (ángulo sorteado de ±5° a ±20° hacia la rama izquierda al avisar).
+2. Que la maniobra para la derecha no dependa de ese ángulo (p. ej. `atras_tronco_der` cuando al empezar ve la cinta
+   SOLO en el sensor derecho, o una reversa con la nariz a la derecha más larga en ese caso), sin romper las barandas
+   (exclusivo de la V: ni más atascos ni más reversas 16+ fuera de la maniobra).
+3. Lo de siempre: `verificar_funciones.py` TODO OK, fila en `VERSIONES.md`, "PARA LA PI" solo si no empeora nada.
 
 ## PRIORIDAD AHORA (01/12 ~16:10): que la DERECHA salga SIEMPRE (v10 en la pista)
 
