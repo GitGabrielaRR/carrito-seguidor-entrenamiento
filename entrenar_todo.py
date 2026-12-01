@@ -3,6 +3,10 @@
     py entrenar_todo.py --rapido        # 1-2 min: comprobar que todo funciona
     py entrenar_todo.py                 # ~2-3 h con 24 hilos (i7-13700K); en una laptop de 8 hilos ~3 veces más
     py entrenar_todo.py --horas 6       # más grande (escala el número de candidatos)
+    py entrenar_todo.py --cpu           # sin la tarjeta gráfica (por defecto usa la GPU si hay CuPy y CUDA)
+
+Con la GPU (sim_gpu.py, RTX 4070 Ti) el tamaño normal tarda unos minutos en vez de horas; las vueltas son
+IDÉNTICAS a las del procesador (py sim_gpu.py --verificar). Con GPU, --horas 25 busca 10 veces más candidatos.
 
 Usa el SIMULADOR REALISTA (sim_realista.py): emula el ciclo de la Pi (pausa de giro antes de cambiar de sentido),
 fricción, patinaje, relieves, reflejos, motor que se pega, vibración y el freno calibrado con las corridas reales
@@ -81,7 +85,10 @@ def main():
     ap.add_argument("--rapido", action="store_true", help="prueba de 1-2 min")
     ap.add_argument("--horas", type=float, default=2.5, help="tamaño aproximado (con 24 hilos)")
     ap.add_argument("--hilos", type=int, default=os.cpu_count())
+    ap.add_argument("--cpu", action="store_true", help="no usar la tarjeta gráfica aunque esté (modo de antes)")
     a = ap.parse_args()
+    import sim_gpu
+    gpu = not a.cpu and sim_gpu.disponible()
     k = 0.02 if a.rapido else a.horas / 2.5
     N1, P1 = max(40, int(16000 * k)), 50 if not a.rapido else 8
     K2, N2, P2 = max(4, int(60 * k ** 0.5)), 12, 300 if not a.rapido else 16
@@ -105,27 +112,41 @@ def main():
     def guardar(nombre, datos):
         json.dump(datos, open(os.path.join(carpeta, nombre), "w"), indent=1)
 
-    print(f"{a.hilos} hilos. Fase 1: {N1} candidatos x {P1} vueltas", flush=True)
+    motor = "GPU (sim_gpu.py)" if gpu else f"{a.hilos} hilos"
+    print(f"{motor}. Fase 1: {N1} candidatos x {P1} vueltas", flush=True)
     with Pool(a.hilos) as pool:
+        def ev(cs, sems, duro):
+            if gpu:
+                return sim_gpu.evaluar(cs, sems, DURO if duro else S.REAL, pool)
+            return pool.map(evaluar, [(c, sems, duro) for c in cs], chunksize=1)
+
         cands = list(manos.values()) + [vecino(rng.choice(list(manos.values())), rng, 0.15) for _ in range(N1 // 3)] \
             + [sortear(rng) for _ in range(N1 - N1 // 3)]
         r1 = []
-        for i, r in enumerate(pool.imap_unordered(evaluar, [(c, A, False) for c in cands], chunksize=4), 1):
-            r1.append(r)
-            if i % max(1, N1 // 20) == 0:
+        if gpu:
+            paso = max(1, len(cands) // 20)
+            for i in range(0, len(cands), paso):
+                r1 += sim_gpu.evaluar(cands[i:i + paso], A, S.REAL, pool)
                 m = max(r1, key=lambda x: x["puntaje"])
-                print(f"  {i}/{len(cands)} mejor {m['puntaje']} completa {m['completa']:.2f} ({time.time() - t0:.0f} s)",
-                      flush=True)
+                print(f"  {len(r1)}/{len(cands)} mejor {m['puntaje']} completa {m['completa']:.2f} "
+                      f"({time.time() - t0:.0f} s)", flush=True)
+        else:
+            for i, r in enumerate(pool.imap_unordered(evaluar, [(c, A, False) for c in cands], chunksize=4), 1):
+                r1.append(r)
+                if i % max(1, N1 // 20) == 0:
+                    m = max(r1, key=lambda x: x["puntaje"])
+                    print(f"  {i}/{len(cands)} mejor {m['puntaje']} completa {m['completa']:.2f} "
+                          f"({time.time() - t0:.0f} s)", flush=True)
         r1.sort(key=lambda x: -x["puntaje"]); guardar("fase1.json", r1[:300])
         sem = [x["params"] for x in r1[:K2]]
         c2 = sem + [vecino(s, rng, 0.08) for s in sem for _ in range(N2)]
         print(f"Fase 2: {len(c2)} x {P2} ({time.time() - t0:.0f} s)", flush=True)
-        r2 = sorted(pool.map(evaluar, [(c, B, False) for c in c2], chunksize=1), key=lambda x: -x["puntaje"])
+        r2 = sorted(ev(c2, B, False), key=lambda x: -x["puntaje"])
         guardar("fase2.json", r2[:100])
         sem = [x["params"] for x in r2[:K3]]
         c3 = sem + [vecino(s, rng, 0.04) for s in sem for _ in range(N3)]
         print(f"Fase 3: {len(c3)} x {P3} ({time.time() - t0:.0f} s)", flush=True)
-        r3 = sorted(pool.map(evaluar, [(c, B2, False) for c in c3], chunksize=1), key=lambda x: -x["puntaje"])
+        r3 = sorted(ev(c3, B2, False), key=lambda x: -x["puntaje"])
         guardar("fase3.json", r3[:100])
         fin = []
         for x in r2[:KF // 2] + r3[:KF]:
@@ -134,16 +155,16 @@ def main():
         nombres = [f"finalista {i + 1}" for i in range(len(fin))] + list(manos)
         fin += list(manos.values())
         print(f"Validación: {len(fin)} x {PV} vueltas nuevas, normal y dura ({time.time() - t0:.0f} s)", flush=True)
-        rv = pool.map(evaluar, [(c, V, False) for c in fin], chunksize=1)
-        rd = pool.map(evaluar, [(c, V[: PV // 2], True) for c in fin], chunksize=1)
+        rv = ev(fin, V, False)
+        rd = ev(fin, V[: PV // 2], True)
     for n, r, d in zip(nombres, rv, rd):
         r["nombre"] = n; d["nombre"] = n; r["duro"] = {k: v for k, v in d.items() if k != "params"}
     rv.sort(key=lambda x: -(x["puntaje"] + 0.5 * x["duro"]["puntaje"]))
-    guardar("resultados.json", dict(validacion=rv, segundos=round(time.time() - t0), hilos=a.hilos,
+    guardar("resultados.json", dict(validacion=rv, segundos=round(time.time() - t0), hilos=a.hilos, gpu=gpu,
                                     tamaños=dict(N1=N1, P1=P1, P2=P2, P3=P3, PV=PV)))
     enc = ["| Conductor | Puntaje | Completa | Pasos | Reversa | Media rev | Atascos | Cruces/100 | Rama |",
            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"]
-    lin = ["# Entrenamiento en el desktop", "", f"{fecha}, {a.hilos} hilos, {time.time() - t0:.0f} s. "
+    lin = ["# Entrenamiento en el desktop", "", f"{fecha}, {motor}, {time.time() - t0:.0f} s. "
            f"Validación en {PV} vueltas nuevas (simulador normal) y {PV // 2} en el duro.", "",
            "## Simulador normal", ""] + enc + [linea(r) for r in rv] + \
           ["", "## Simulador duro (más golpes, reflejos, vibración y pegues)", ""] + enc + \

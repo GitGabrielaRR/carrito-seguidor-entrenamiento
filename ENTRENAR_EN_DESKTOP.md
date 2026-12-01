@@ -15,6 +15,20 @@ cd <carpeta del repositorio>
 py -m pip install -r requirements.txt
 ```
 
+### Con la tarjeta gráfica (opcional, ~100 veces más rápido)
+
+Con una NVIDIA (probado en la RTX 4070 Ti) `entrenar_todo.py` usa la GPU solo (`sim_gpu.py`): el entrenamiento normal
+tarda ~1 min en vez de ~2,5 h, y las vueltas son idénticas a las del procesador. Instalar una vez:
+
+```powershell
+py -m pip install "cupy-cuda12x[ctk]"
+py sim_gpu.py --verificar
+```
+
+`--verificar` compara GPU contra procesador vuelta por vuelta y debe terminar con `VERIFICACIÓN OK`. Si se cambia el
+conductor o el simulador en Python, hay que cambiar igual `sim_gpu_kernel.cu` y volver a verificar. `--cpu` obliga
+a usar el procesador.
+
 ## 2. Comprobar que funciona (1-2 min)
 
 ```powershell

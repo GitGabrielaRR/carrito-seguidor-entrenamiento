@@ -1,0 +1,610 @@
+// Kernel CUDA: una vuelta de sim_realista.correr por hilo (conductor predictivo + maniobra de la V).
+// Es una traducción LÍNEA POR LÍNEA de sim_realista.correr, simulador.Env._sense, comun.Percepcion,
+// conductor_predictivo.ConductorPredictivo y bifurcacion_decidida.ConductorBifurcacionDecidida.
+// Los números aleatorios son los MISMOS que en Python (Mersenne Twister de random.Random, con gauss, choice
+// y uniform copiados de CPython), así cada vuelta sigue la misma secuencia que en el procesador.
+// Si cambias alguno de esos archivos de Python, hay que cambiar esto también (sim_gpu.py --verificar lo detecta).
+// Las constantes (#define) las pone sim_gpu.py desde config_carro.py y compañía.
+
+#define MT_N 624
+#define MT_M 397
+
+struct MT {
+    unsigned int mt[MT_N];
+    int mti;
+    int has_g;
+    double g_next;
+};
+
+__device__ unsigned int mt_next(MT* r) {
+    unsigned int y;
+    if (r->mti >= MT_N) {
+        int kk;
+        for (kk = 0; kk < MT_N - MT_M; kk++) {
+            y = (r->mt[kk] & 0x80000000U) | (r->mt[kk + 1] & 0x7fffffffU);
+            r->mt[kk] = r->mt[kk + MT_M] ^ (y >> 1) ^ ((y & 1U) ? 0x9908b0dfU : 0U);
+        }
+        for (; kk < MT_N - 1; kk++) {
+            y = (r->mt[kk] & 0x80000000U) | (r->mt[kk + 1] & 0x7fffffffU);
+            r->mt[kk] = r->mt[kk + (MT_M - MT_N)] ^ (y >> 1) ^ ((y & 1U) ? 0x9908b0dfU : 0U);
+        }
+        y = (r->mt[MT_N - 1] & 0x80000000U) | (r->mt[0] & 0x7fffffffU);
+        r->mt[MT_N - 1] = r->mt[MT_M - 1] ^ (y >> 1) ^ ((y & 1U) ? 0x9908b0dfU : 0U);
+        r->mti = 0;
+    }
+    y = r->mt[r->mti++];
+    y ^= (y >> 11);
+    y ^= (y << 7) & 0x9d2c5680U;
+    y ^= (y << 15) & 0xefc60000U;
+    y ^= (y >> 18);
+    return y;
+}
+
+// random.random()
+__device__ double rnd(MT* r) {
+    unsigned int a = mt_next(r) >> 5, b = mt_next(r) >> 6;
+    return ((double)a * 67108864.0 + (double)b) * (1.0 / 9007199254740992.0);
+}
+
+// random.gauss(mu, sigma)
+__device__ double gauss(MT* r, double mu, double sigma) {
+    double z;
+    if (r->has_g) {
+        z = r->g_next;
+        r->has_g = 0;
+    } else {
+        double x2pi = rnd(r) * (2.0 * 3.141592653589793);
+        double g2rad = sqrt(-2.0 * log(1.0 - rnd(r)));
+        z = cos(x2pi) * g2rad;
+        r->g_next = sin(x2pi) * g2rad;
+        r->has_g = 1;
+    }
+    return mu + z * sigma;
+}
+
+// random.choice([-1, 1])
+__device__ int choice_pm1(MT* r) {
+    unsigned int k;
+    do { k = mt_next(r) >> 30; } while (k >= 2);
+    return k == 0 ? -1 : 1;
+}
+
+__device__ __forceinline__ double dmin2(double a, double b) { return b < a ? b : a; }   // min() de Python
+__device__ __forceinline__ double dmax2(double a, double b) { return b > a ? b : a; }   // max() de Python
+__device__ __forceinline__ int signo(double x) { return x > 0 ? 1 : (x < 0 ? -1 : 0); }
+
+// acciones: ACTIONS = [(1,-1),(1,0),(1,1),(-1,-1),(-1,0),(-1,1)]
+__device__ __forceinline__ int ACC_D(int a) { return a < 3 ? 1 : -1; }
+__device__ __forceinline__ int ACC_G(int a) { return (a % 3) - 1; }
+__device__ __forceinline__ int ADEL(int g) { return g + 1; }
+__device__ __forceinline__ int ATR(int g) { return g + 4; }
+
+// ------------------------------------------------------------------ comun.Percepcion
+struct Perc {
+    double l, r, e, e_prev;
+    int is_lost, n_lost, side, last_a;
+};
+
+__device__ void perc_actualizar(Perc* p, double izq, double der, int a) {
+    p->e_prev = p->e;
+    p->l = izq; p->r = der;
+    p->is_lost = (izq < UMBRAL_PERDIDA && der < UMBRAL_PERDIDA);
+    p->n_lost = p->is_lost ? p->n_lost + 1 : 0;
+    p->e = izq - der;
+    if (!p->is_lost && fabs(p->e) > UMBRAL_LADO) p->side = p->e > 0 ? 1 : -1;
+    p->last_a = a;
+}
+
+// ------------------------------------------------------------------ conductor_predictivo.ConductorPredictivo
+enum { SEGUIR = 0, HUECO = 1, BUSCAR = 2, REVERSA = 3, GIRAR = 4 };
+
+// índices de los parámetros (el orden lo fija sim_gpu.PARAMS)
+enum {
+    P_U_E, P_KD, P_UMBRAL, P_PASOS_AGUDO, P_PASOS_TOPE, P_BUSQUEDA, P_HUECO, P_SEGUIR_MIN, P_EXTRA_REVERSA,
+    P_EXTRA_PROP, P_MARGEN_REVERSA, P_MAX_REVERSA, P_SALIR_OTRO, P_MAX_GIRAR, P_VOLTEAR, P_MIN_REVERSA,
+    P_MIN_GIRAR, P_RAZON_CIEGO, P_SALIR_GIRAR, P_PREP, P_PREP_MAX, P_ESCALAR, P_REV_FUERTE, P_GIRAR_FUERTE,
+    P_LADO_VISTO, P_ATRAS_RECTO, P_OTRO_E, P_LADO_E, P_GIRAR_VISTO, P_LADO_CRUCE, P_PULSO_E, P_PULSO_N,
+    P_CONTRA_DE, P_INERCIA, P_INERCIA_AD, P_VER_MIN, P_PICO_MIN, P_ESCALAR_CRECE, P_LADO_ULTIMO,
+    P_CICLO_SEGUIR, NPAR
+};
+
+struct Pred {
+    const double* p;
+    int t, modo, n_modo, lado, t_centrado, n_seguir, n_tope, n_ciego, n_pulso;
+    double e_prev;
+    double e_hist[3]; int e_hist_n;           // deque(maxlen=3), del más viejo al más nuevo
+    int rev_hasta_ver;                          // -1 = None
+    double pico, pico_e, e_ult_visible;
+    int t_forzado;
+    double limite_rev;
+    int n_otro, volteado, dudoso;
+    int ultima;                                 // -1 = None
+    double e_visto;
+    int lado_forzado;                           // 0 = None
+    int n_ciclos;
+    double min_rev_act, min_gir_act;
+    int n_prep, n_recto, n_ciego_inicio;
+};
+
+__device__ void pred_reiniciar(Pred* c) {
+    c->t = 0; c->modo = SEGUIR; c->n_modo = 0; c->lado = 1; c->t_centrado = 0; c->n_seguir = 0;
+    c->n_tope = 0; c->n_ciego = 0; c->e_prev = 0.0; c->n_pulso = 0; c->e_hist_n = 0;
+    c->rev_hasta_ver = -1; c->pico = 0.0; c->pico_e = 0.0; c->e_ult_visible = 0.0;
+    c->t_forzado = -1000000; c->limite_rev = c->p[P_MAX_REVERSA]; c->n_otro = 0; c->volteado = 0;
+    c->dudoso = 0; c->ultima = -1; c->e_visto = 0.0; c->lado_forzado = 0; c->n_ciclos = 0;
+    c->min_rev_act = c->p[P_MIN_REVERSA]; c->min_gir_act = c->p[P_MIN_GIRAR];
+    c->n_prep = 0; c->n_recto = 0; c->n_ciego_inicio = 0;
+}
+
+__device__ void pred_forzar_lado(Pred* c, int lado) {
+    c->lado_forzado = lado; c->lado = lado; c->t_forzado = c->t;
+}
+
+__device__ void pred_cambiar(Pred* c, int modo) {
+    const double* p = c->p;
+    c->modo = modo; c->n_modo = 0; c->n_seguir = 0;
+    int decidida = (p[P_ESCALAR] != 0) && (c->n_ciclos >= p[P_ESCALAR]);
+    double crece = decidida ? p[P_ESCALAR_CRECE] * dmax2(0.0, (double)c->n_ciclos - p[P_ESCALAR]) : 0.0;
+    if (modo == REVERSA)
+        c->min_rev_act = decidida ? dmax2(p[P_MIN_REVERSA], p[P_REV_FUERTE] + crece) : p[P_MIN_REVERSA];
+    if (modo == GIRAR) {
+        c->min_gir_act = decidida ? dmax2(p[P_MIN_GIRAR], p[P_GIRAR_FUERTE] + crece) : p[P_MIN_GIRAR];
+        if (p[P_GIRAR_VISTO] != 0 && c->rev_hasta_ver >= 0)
+            c->min_gir_act = dmax2(c->min_gir_act, p[P_GIRAR_VISTO]);
+    }
+    if (modo == REVERSA) {
+        c->rev_hasta_ver = -1; c->n_prep = 0; c->n_recto = 0; c->pico = 0.0; c->pico_e = 0.0;
+        c->n_ciego_inicio = c->n_ciego;
+        c->limite_rev = p[P_MAX_REVERSA];
+        if (p[P_MARGEN_REVERSA] != 0)
+            c->limite_rev = dmin2(p[P_MAX_REVERSA], rint((double)c->n_ciego * p[P_RAZON_CIEGO]) + p[P_MARGEN_REVERSA]);
+    }
+    if (modo == GIRAR) c->n_otro = 0;
+}
+
+__device__ __forceinline__ int pred_atras(Pred* c) {
+    return ATR(c->n_modo < c->p[P_INERCIA] ? c->lado : -c->lado);
+}
+__device__ __forceinline__ int pred_girar(Pred* c) {
+    return ADEL(c->n_modo < c->p[P_INERCIA_AD] ? -c->lado : c->lado);
+}
+
+__device__ void pred_observar(Pred* c, const Perc* pc, double e) {
+    const double* p = c->p;
+    if (pc->l >= p[P_UMBRAL] && pc->r >= p[P_UMBRAL]) c->t_centrado = c->t;
+    if (fabs(e) > p[P_LADO_E]) {
+        c->lado = e > 0 ? 1 : -1; c->dudoso = 0;
+    } else if (p[P_LADO_CRUCE] != 0 && fabs(e) > p[P_LADO_CRUCE] && c->e_hist_n > 0
+               && fabs(c->e_hist[c->e_hist_n - 1]) > p[P_U_E]
+               && signo(c->e_hist[c->e_hist_n - 1]) == -signo(e)) {
+        c->lado = signo(e); c->dudoso = 0;
+    }
+    if (c->e_hist_n < 3) {
+        c->e_hist[c->e_hist_n++] = e;
+    } else {
+        c->e_hist[0] = c->e_hist[1]; c->e_hist[1] = c->e_hist[2]; c->e_hist[2] = e;
+    }
+}
+
+__device__ void pred_usar_lado_ultimo(Pred* c) {
+    const double* p = c->p;
+    if (p[P_LADO_ULTIMO] != 0 && fabs(c->e_ult_visible) > p[P_LADO_ULTIMO] && c->t - c->t_forzado > 20)
+        c->lado = c->e_ult_visible > 0 ? 1 : -1;
+}
+
+__device__ void pred_decidir_perdida(Pred* c) {
+    const double* p = c->p;
+    pred_usar_lado_ultimo(c);
+    if (p[P_CICLO_SEGUIR] > 3 && c->n_seguir < p[P_CICLO_SEGUIR]) c->n_ciclos += 1;
+    int desde_centrado = c->t - c->t_centrado;
+    int simultanea = 0;
+    if (c->e_hist_n > 0) {
+        double m = fabs(c->e_hist[0]);
+        for (int i = 1; i < c->e_hist_n; i++) m = dmax2(m, fabs(c->e_hist[i]));
+        simultanea = m < 0.3;
+    }
+    int decision;
+    if (p[P_HUECO] != 0 && simultanea && desde_centrado <= 2 && c->n_seguir >= p[P_SEGUIR_MIN])
+        decision = HUECO;
+    else if ((p[P_PASOS_AGUDO] != 0 && desde_centrado <= p[P_PASOS_AGUDO])
+             || (p[P_PASOS_TOPE] != 0 && c->n_tope >= p[P_PASOS_TOPE])
+             || p[P_BUSQUEDA] == 0)
+        decision = REVERSA;
+    else
+        decision = BUSCAR;
+    pred_cambiar(c, decision);
+}
+
+__device__ int pred_elegir(Pred* c, const Perc* pc) {
+    const double* p = c->p;
+    for (;;) {                                   // la llamada recursiva de Python es un `continue`
+        int perdida = pc->is_lost;
+        int ve_l = pc->l >= p[P_UMBRAL], ve_r = pc->r >= p[P_UMBRAL];
+        int ve_lado = c->lado > 0 ? ve_l : ve_r;
+        int ve_otro = c->lado > 0 ? ve_r : ve_l;
+
+        if (c->modo == HUECO) {
+            if (!perdida) c->modo = SEGUIR;
+            else if (c->n_modo >= p[P_HUECO]) pred_cambiar(c, REVERSA);
+            else return ADEL(0);
+        }
+        if (c->modo == BUSCAR) {
+            if (!perdida) c->modo = SEGUIR;
+            else if (c->n_modo >= p[P_BUSQUEDA]) pred_cambiar(c, REVERSA);
+            else return ADEL(c->lado);
+        }
+        if (c->modo == REVERSA) {
+            double m = dmax2(pc->l, pc->r);
+            int paso_pico = (p[P_PICO_MIN] != 0) && c->pico >= p[P_PICO_MIN] && m < 0.7 * c->pico;
+            if (m > c->pico) { c->pico = m; c->pico_e = pc->e; }
+            if (c->rev_hasta_ver < 0 && ((!perdida && m >= p[P_VER_MIN]) || paso_pico)) {
+                c->rev_hasta_ver = c->n_modo;
+                double e = paso_pico ? c->pico_e : pc->e;
+                if ((p[P_LADO_VISTO] == 2 || (p[P_LADO_VISTO] == 1 && c->dudoso)) && fabs(e) > p[P_U_E]) {
+                    c->lado = e > 0 ? 1 : -1; c->dudoso = 0;
+                }
+            }
+            if (c->rev_hasta_ver >= 0) {
+                double extra = p[P_EXTRA_REVERSA] + rint(p[P_EXTRA_PROP] * (double)c->rev_hasta_ver);
+                if (c->n_modo - c->rev_hasta_ver >= extra && c->n_modo >= c->min_rev_act) {
+                    if (c->n_recto < p[P_ATRAS_RECTO]) { c->n_recto += 1; return ATR(0); }
+                    if (c->n_prep < p[P_PREP] && c->rev_hasta_ver <= p[P_PREP_MAX]) { c->n_prep += 1; return ATR(c->lado); }
+                    pred_cambiar(c, GIRAR);
+                    return pred_girar(c);
+                }
+            } else if (perdida && p[P_VOLTEAR] != 0 && !c->volteado
+                       && c->n_modo >= rint((double)c->n_ciego_inicio * p[P_RAZON_CIEGO]) + p[P_VOLTEAR]) {
+                c->lado = -c->lado; c->volteado = 1; c->dudoso = 1;
+            } else if (c->n_modo >= c->limite_rev) {
+                pred_cambiar(c, GIRAR);
+                return pred_girar(c);
+            }
+            return pred_atras(c);
+        }
+        if (c->modo == GIRAR) {
+            int otro = (ve_otro && !ve_lado) || (p[P_OTRO_E] != 0 && !perdida && signo(pc->e) == -c->lado
+                                                && fabs(pc->e) > p[P_OTRO_E]);
+            c->n_otro = otro ? c->n_otro + 1 : 0;
+            if (perdida) {
+                if (c->n_modo >= p[P_MAX_GIRAR]) {
+                    c->modo = SEGUIR;
+                } else if (c->n_modo < c->min_gir_act) {
+                    return pred_girar(c);
+                } else {
+                    c->n_ciclos += 1;
+                    pred_usar_lado_ultimo(c);
+                    pred_cambiar(c, REVERSA);
+                    return pred_atras(c);
+                }
+            } else if ((ve_l && ve_r) || (p[P_SALIR_OTRO] != 0 && c->n_otro >= p[P_SALIR_OTRO])
+                       || c->n_modo >= p[P_MAX_GIRAR]
+                       || (p[P_SALIR_GIRAR] == 1 && ve_lado) || (p[P_SALIR_GIRAR] == 2 && (ve_l || ve_r))) {
+                c->modo = SEGUIR;
+            } else {
+                return pred_girar(c);
+            }
+        }
+        // ---------- seguir la línea ----------
+        if (perdida) {
+            pred_decidir_perdida(c);
+            continue;
+        }
+        double e = pc->e;
+        pred_observar(c, pc, e);
+        c->n_seguir += 1;
+        if (c->n_seguir >= dmax2(3.0, p[P_CICLO_SEGUIR])) c->n_ciclos = 0;
+        double de = e - c->e_prev;
+        c->e_prev = e;
+        double ep = e + p[P_KD] * de;
+        int giro = fabs(ep) > p[P_U_E] ? signo(ep) : 0;
+        if (giro != 0 && p[P_PULSO_E] != 0 && fabs(ep) < p[P_PULSO_E]) {
+            if (c->n_pulso % (int)p[P_PULSO_N]) giro = 0;
+            c->n_pulso += 1;
+        } else {
+            c->n_pulso = 0;
+        }
+        if (giro == 0 && p[P_CONTRA_DE] != 0 && fabs(de) > p[P_CONTRA_DE] && signo(de) == -signo(e)
+            && fabs(e) < p[P_U_E])
+            giro = signo(de);
+        if (giro != 0 && giro == c->lado && signo(e) == c->lado) c->n_tope += 1;
+        else c->n_tope = 0;
+        return ADEL(giro);
+    }
+}
+
+__device__ int pred_call(Pred* c, const Perc* pc) {
+    if (c->ultima >= 0 && (pc->last_a != c->ultima || pc->e_prev != c->e_visto)) {
+        pred_cambiar(c, SEGUIR); c->n_tope = 0; c->n_ciego = 0;
+        c->lado = c->lado_forzado == 0 ? pc->side : c->lado_forzado;
+        c->t_centrado = c->t; c->e_hist_n = 0; c->dudoso = 0;
+    }
+    if (!pc->is_lost) c->e_ult_visible = pc->e;
+    c->lado_forzado = 0;
+    c->e_visto = pc->e;
+    int a = pred_elegir(c, pc);
+    if (pc->is_lost && ACC_D(a) > 0) c->n_ciego += 1;
+    else if (!pc->is_lost) { c->n_ciego = 0; c->volteado = 0; }
+    c->ultima = a;
+    c->t += 1; c->n_modo += 1;
+    return a;
+}
+
+// ------------------------------------------------------------------ bifurcacion_decidida.ConductorBifurcacionDecidida
+enum { F_NADA = 0, F_BUSCAR_ATRAS, F_REVERSA, F_ATRAS_RECTO, F_AVANCE, F_BORDE };
+
+struct Bif {
+    int lado, fase, n, n_fase, ultimo, perdido;
+};
+
+__device__ void bif_terminar(Bif* b, Pred* c) {
+    b->fase = F_NADA;
+    pred_forzar_lado(c, BIF_COMPROMETIDO ? b->lado : b->ultimo);
+}
+
+__device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
+    if (b->fase == F_NADA) return pred_call(c, pc);
+    int lado = b->lado;
+    b->n += 1; b->n_fase += 1;
+    int ve_l = pc->l >= BIF_UMBRAL, ve_r = pc->r >= BIF_UMBRAL;
+    if (ve_l != ve_r) b->ultimo = ve_l ? 1 : -1;
+    double afuera = lado > 0 ? pc->l : pc->r;
+    double adentro = lado > 0 ? pc->r : pc->l;
+
+    if (b->fase == F_BUSCAR_ATRAS) {
+        if (!pc->is_lost || b->n_fase > BIF_BUSCAR_ATRAS) { b->fase = F_REVERSA; b->n_fase = 1; }
+        else return ATR(0);
+    }
+    if (b->fase == F_REVERSA) {
+        if (b->n_fase > BIF_REVERSA) { b->fase = F_ATRAS_RECTO; b->n_fase = 1; }
+        else return ATR(BIF_GIRO_REVERSA ? -lado : 0);
+    }
+    if (b->fase == F_ATRAS_RECTO) {
+        if (b->n_fase > BIF_ATRAS_RECTO) { b->fase = F_AVANCE; b->n_fase = 1; }
+        else return ATR(0);
+    }
+    if (b->fase == F_AVANCE) {
+        int en_borde = afuera < BIF_UMBRAL && BIF_UMBRAL <= adentro;
+        if (b->n_fase > BIF_AVANCE || (BIF_CORTAR && b->n_fase > BIF_AVANCE_MIN && en_borde)) { b->fase = F_BORDE; b->n_fase = 1; }
+        else return ADEL(lado);
+    }
+    if (b->fase == F_BORDE) {
+        if (b->n >= BIF_VENTANA && !pc->is_lost) {
+            bif_terminar(b, c);
+            return pred_call(c, pc);
+        }
+        // (volver = 0: el regreso al último negro no se usa; sim_gpu.py lo comprueba)
+        if (pc->is_lost) {
+            b->perdido += 1;
+            int hacia = BIF_COMPROMETIDO ? lado : (BIF_MEMORIA ? b->ultimo : lado);
+            if (b->perdido <= BIF_BUSCA) return ADEL(hacia);
+            if (b->perdido <= BIF_BUSCA + BIF_BUSCA_ATRAS) return ATR(-hacia);
+            bif_terminar(b, c);
+            return pred_call(c, pc);
+        }
+        b->perdido = 0;
+        int giro;
+        if (afuera >= BIF_UMBRAL) giro = lado;
+        else if (adentro < BIF_UMBRAL) giro = BIF_COMPROMETIDO ? 0 : -lado;
+        else giro = 0;
+        return ADEL(giro);
+    }
+    return pred_call(c, pc);
+}
+
+__device__ void bif_avisar(Bif* b, int lado) {
+    b->lado = lado; b->fase = F_BUSCAR_ATRAS; b->n = 0; b->n_fase = 0; b->ultimo = lado; b->perdido = 0;
+}
+
+// ------------------------------------------------------------------ datos de cada semilla
+// enteros por semilla
+enum { SI_OFF, SI_N, SI_RETARDO, SI_IDX, SI_NBIF, SI_PSIDE, SI_PLAST, SI_PNLOST, SI_PLOST,
+       SI_BIF_IM, SI_BIF_LADO = SI_BIF_IM + MAXB, SI_BIF_AVISO = SI_BIF_LADO + MAXB, NSI = SI_BIF_AVISO + MAXB };
+// reales por semilla
+enum { SF_V_AD, SF_V_AT, SF_DMAX, SF_DMAX_DER, SF_T_TOPE, SF_T_CENTRO, SF_TAU, SF_PATINA, SF_GOLPE,
+       SF_GOLPE_GRANDE, SF_PEGA, SF_FRICCION, SF_VIBRA, SF_CORRE, SF_CALIB, SF_BRILLO_MIN, SF_SIG, SF_RUIDO,
+       SF_FASE0, SF_FASE1, SF_LARGO0, SF_LARGO1, SF_X, SF_Y, SF_TH, SF_OFF, SF_PL, SF_PR, SF_PE, SF_PEPREV, NSF };
+// resultados por vuelta
+enum { O_OK, O_IDX, O_T, O_REV, O_LARGAS, O_ATASCOS, O_PERDIDAS, O_SEGUIR, O_CRUCES, O_RAMA, O_NREV,
+       O_PASOS_REV, O_REV16, NOUT };
+
+struct Env {
+    double x, y, th, off;
+    int idx, rama, lost;
+    const double* pts; const double* alt; const unsigned char* en_bif; int N;
+    double sig, ruido;
+    MT* rng;
+};
+
+// simulador.Env._sense
+__device__ void sense(Env* env, double* l_out, double* r_out) {
+    double c = cos(env->th), s = sin(env->th);
+    int lo = env->idx - 40; if (lo < 0) lo = 0;
+    int hi = env->idx + 60; if (hi > env->N) hi = env->N;
+    int con_bif = 0;
+    for (int i = lo; i < hi; i++) if (env->en_bif[i]) { con_bif = 1; break; }
+    double px0 = env->x + SX * c - SY * s, py0 = env->y + SX * s + SY * c;
+    double nsy = -SY;
+    double px1 = env->x + SX * c - nsy * s, py1 = env->y + SX * s + nsy * c;
+    double mejor_tot = 0.0; int mejor_k = 0, mejor_j = -1;
+    double dmin0 = __longlong_as_double(0x7ff0000000000000LL), dmin1 = dmin0;   // np.inf
+    for (int j = 0; j < (con_bif ? 2 : 1); j++) {
+        const double* w = j == 0 ? env->pts : env->alt;
+        double best = 0.0; int bk = -1; double m0 = 0.0, m1 = 0.0;
+        for (int i = lo; i < hi; i++) {
+            double wx = w[2 * i], wy = w[2 * i + 1];
+            double ax = wx - px0, ay = wy - py0, bx = wx - px1, by = wy - py1;
+            double d0 = ax * ax + ay * ay;
+            double d1 = bx * bx + by * by;
+            double tot = d0 + d1;
+            if (bk < 0) { best = tot; bk = i - lo; m0 = d0; m1 = d1; }
+            else {
+                if (tot < best) { best = tot; bk = i - lo; }
+                if (d0 < m0) m0 = d0;
+                if (d1 < m1) m1 = d1;
+            }
+        }
+        if (mejor_j < 0 || best < mejor_tot) { mejor_tot = best; mejor_k = bk; mejor_j = j; }
+        dmin0 = dmin2(dmin0, m0); dmin1 = dmin2(dmin1, m1);
+    }
+    env->idx = lo + mejor_k;
+    env->rama = mejor_j == 0 ? 1 : -1;
+    env->off = sqrt(dmax2(0.0, mejor_tot / 2 - SY2));
+    double lect[2]; double dd[2] = {dmin0, dmin1};
+    double sig2 = env->sig * env->sig;
+    for (int q = 0; q < 2; q++) {
+        double dist = dmax2(0.0, sqrt(dd[q]) - MEDIO_ANCHO);
+        double v = exp(-(dist * dist) / sig2) + gauss(env->rng, 0.0, env->ruido);
+        lect[q] = dmin2(1.0, dmax2(0.0, v));
+    }
+    *l_out = lect[0]; *r_out = lect[1];
+}
+
+extern "C" __global__ void correr_vueltas(
+    int n_vueltas, int n_semillas, int base,
+    const double* __restrict__ params, const int* __restrict__ espera,
+    const int* __restrict__ si, const double* __restrict__ sf,
+    const unsigned int* __restrict__ mt0, const double* __restrict__ gn0, const int* __restrict__ hg0,
+    const double* __restrict__ pts, const double* __restrict__ alt, const unsigned char* __restrict__ en_bif,
+    int* __restrict__ out)
+{
+    int tid = blockIdx.x * blockDim.x + threadIdx.x;
+    if (tid >= n_vueltas) return;
+    int gid = base + tid;
+    int cand = gid / n_semillas, sem = gid % n_semillas;
+    const int* I = si + sem * NSI;
+    const double* F = sf + sem * NSF;
+
+    MT rng, erng;
+    for (int i = 0; i < MT_N; i++) { rng.mt[i] = mt0[sem * 2 * (MT_N + 1) + i]; erng.mt[i] = mt0[(sem * 2 + 1) * (MT_N + 1) + i]; }
+    rng.mti = mt0[sem * 2 * (MT_N + 1) + MT_N]; erng.mti = mt0[(sem * 2 + 1) * (MT_N + 1) + MT_N];
+    rng.has_g = hg0[sem * 2]; rng.g_next = gn0[sem * 2];
+    erng.has_g = hg0[sem * 2 + 1]; erng.g_next = gn0[sem * 2 + 1];
+
+    Env env;
+    env.N = I[SI_N]; env.pts = pts + 2 * I[SI_OFF]; env.alt = alt + 2 * I[SI_OFF]; env.en_bif = en_bif + I[SI_OFF];
+    env.x = F[SF_X]; env.y = F[SF_Y]; env.th = F[SF_TH]; env.off = F[SF_OFF]; env.idx = I[SI_IDX];
+    env.rama = 1; env.lost = 0; env.sig = F[SF_SIG]; env.ruido = F[SF_RUIDO]; env.rng = &erng;
+
+    const double v_ad = F[SF_V_AD], v_at = F[SF_V_AT], dmax = F[SF_DMAX], dmax_der = F[SF_DMAX_DER];
+    const double t_tope = F[SF_T_TOPE], t_centro = F[SF_T_CENTRO], tau = F[SF_TAU], patina = F[SF_PATINA];
+    const double f_golpe = F[SF_GOLPE], f_golpe_grande = F[SF_GOLPE_GRANDE], f_pega = F[SF_PEGA];
+    const double f_friccion = F[SF_FRICCION], f_vibra = F[SF_VIBRA], f_corre = F[SF_CORRE];
+    const double calib = F[SF_CALIB], brillo_min = F[SF_BRILLO_MIN];
+    const double fase0 = F[SF_FASE0], fase1 = F[SF_FASE1], largo0 = F[SF_LARGO0], largo1 = F[SF_LARGO1];
+    const int retardo = I[SI_RETARDO], nbif = I[SI_NBIF];
+    const int espera_giro = espera[cand];
+
+    Perc perc;
+    perc.l = F[SF_PL]; perc.r = F[SF_PR]; perc.e = F[SF_PE]; perc.e_prev = F[SF_PEPREV];
+    perc.side = I[SI_PSIDE]; perc.last_a = I[SI_PLAST]; perc.n_lost = I[SI_PNLOST]; perc.is_lost = I[SI_PLOST];
+
+    Pred pol; pol.p = params + cand * NPAR; pred_reiniciar(&pol);
+    Bif bif; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0; bif.perdido = 0;
+
+    int bif_avisada[MAXB], bif_tomada[MAXB];
+    for (int k = 0; k < MAXB; k++) { bif_avisada[k] = 0; bif_tomada[k] = 0; }
+
+    int q_d = 1, q_g = 0;                       // cola = [(1, 0)] * retardo  (retardo 0 o 1)
+    int pre = 0, pendiente = 0, d_ant = 0, g_ant = 0, a = 1;
+    double v_real = 0.0, delta = 0.0; int pegado = 0, n_pegado = 0, d_cmd_ant = 0;
+    int done = 0, ok = 0, t = 0, rev = 0, seguidas = 0, largas = 0, atascos = 0;
+    int n_rev = 0, pasos_rev = 0, rev16 = 0;
+    int ref_idx = env.idx, ref_t = 0;
+    int perdidas = 0, seguir = 0, cruces = 0, e_prev_ok = 0, vis_prev = 1;
+    double e_prev = 0.0;
+    (void)g_ant;
+
+    while (!done) {
+        if (!pre && !pendiente) a = bif_call(&bif, &pol, &perc);
+        int d_n = ACC_D(a), g_n = ACC_G(a);
+        if (!pre && !pendiente && espera_giro && d_ant != 0 && d_n != d_ant) pre = espera_giro;
+        int cmd_d, cmd_g;
+        if (pre) {
+            cmd_d = 0; cmd_g = g_n; pre -= 1; g_ant = g_n;
+            if (!pre) pendiente = 1;
+        } else {
+            cmd_d = d_n; cmd_g = g_n; d_ant = d_n; g_ant = g_n; pendiente = 0;
+        }
+        int d, g;
+        if (retardo) { d = q_d; g = q_g; q_d = cmd_d; q_g = cmd_g; }
+        else { d = cmd_d; g = cmd_g; }
+        // dirección
+        double objetivo = (double)g * (g >= 0 ? dmax : dmax_der);
+        double vel = dmax / (g != 0 ? t_tope : t_centro);
+        delta += dmax2(-vel * DT, dmin2(vel * DT, objetivo - delta));
+        // tracción
+        if (d != d_cmd_ant) {
+            pegado = 0; n_pegado = 0;
+            if (d != 0 && fabs(v_real) < 0.03 && g != 0 && rnd(&rng) < f_pega) pegado = 1;
+        }
+        d_cmd_ant = d;
+        if (pegado) {
+            n_pegado += 1;
+            if (n_pegado >= 8) { pegado = 0; n_pegado = 0; d_cmd_ant = 0; }
+        }
+        double v_ped;
+        if (d == 0 || pegado) v_ped = 0.0;
+        else {
+            double base_v = (double)d * (d > 0 ? v_ad : v_at * 1.0);
+            v_ped = base_v * (1 + gauss(&rng, 0.0, f_friccion));
+        }
+        v_real += (v_ped - v_real) * (1 - exp(-DT / tau));
+        if (d == 0) v_real *= FRENO;
+        env.x += v_real * cos(env.th) * DT; env.y += v_real * sin(env.th) * DT;
+        double golpe = gauss(&rng, 0.0, f_golpe);
+        if (rnd(&rng) < f_golpe_grande) {
+            int ch = choice_pm1(&rng);
+            double u = 2.0 + 3.0 * rnd(&rng);
+            golpe += (double)ch * u;
+        }
+        env.th += v_real / LARGO_EJES * tan(delta) * DT * patina + golpe * DEG2RAD * dmin2(1.0, fabs(v_real) / 0.3);
+        // leer()
+        double l, r;
+        {
+            double dy = gauss(&rng, 0.0, f_corre);
+            double x0 = env.x, y0 = env.y;
+            env.x -= dy * sin(env.th); env.y += dy * cos(env.th);
+            sense(&env, &l, &r);
+            env.x = x0; env.y = y0;
+            double s_ = (double)env.idx * DS;
+            double w = 0.5 + 0.25 * sin(6.28 * s_ / largo0 + fase0) + 0.25 * sin(6.28 * s_ / largo1 + fase1);
+            double b = calib * (1 - (1 - brillo_min) * w);
+            double vl = l * b * (1 + gauss(&rng, 0.0, f_vibra)) + gauss(&rng, 0.0, 0.01);
+            l = dmin2(1.0, dmax2(0.0, vl));
+            double vr = r * b * (1 + gauss(&rng, 0.0, f_vibra)) + gauss(&rng, 0.0, 0.01);
+            r = dmin2(1.0, dmax2(0.0, vr));
+        }
+        if (!pre && !pendiente) perc_actualizar(&perc, l, r, a);
+        t += 1;
+        // bifurcaciones
+        int aviso = 0;
+        for (int k = 0; k < nbif; k++) {
+            if (!bif_avisada[k] && env.idx >= I[SI_BIF_AVISO + k]) { bif_avisada[k] = 1; aviso = I[SI_BIF_LADO + k]; }
+            if (bif_tomada[k] == 0 && env.idx >= I[SI_BIF_IM + k]) bif_tomada[k] = env.rama;
+        }
+        if (aviso != 0) bif_avisar(&bif, aviso);
+        // métricas
+        int atras = d < 0;
+        rev += atras;
+        if (seguidas && !atras) { n_rev += 1; pasos_rev += seguidas; rev16 += seguidas >= 16; }
+        seguidas = atras ? seguidas + 1 : 0;
+        largas += seguidas == LARGA;
+        if ((double)(env.idx - ref_idx) * DS >= 0.05) { ref_idx = env.idx; ref_t = t; }
+        else if (t - ref_t >= 60) { atascos += 1; ref_idx = env.idx; ref_t = t; }
+        int vis = !perc.is_lost;
+        if (d > 0 && vis) seguir += 1;
+        if (vis_prev && !vis) perdidas += 1;
+        if (vis && e_prev_ok && fabs(e_prev) > 0.25 && fabs(perc.e) > 0.25 && e_prev * perc.e < 0) cruces += 1;
+        if (vis) { e_prev = perc.e; e_prev_ok = 1; } else { e_prev_ok = 0; }
+        vis_prev = vis;
+        env.lost = vis ? 0 : env.lost + 1;
+        if (env.idx >= env.N - 5) { done = 1; ok = 1; }
+        else if (env.off > OFF_MAX || env.lost > LOST_MAX || t >= PASOS_MAX) done = 1;
+    }
+    int rama = 0;
+    for (int k = 0; k < nbif; k++) if (bif_tomada[k] != 0 && bif_tomada[k] == I[SI_BIF_LADO + k]) rama += 1;
+    int* o = out + tid * NOUT;
+    o[O_OK] = ok; o[O_IDX] = env.idx; o[O_T] = t; o[O_REV] = rev; o[O_LARGAS] = largas; o[O_ATASCOS] = atascos;
+    o[O_PERDIDAS] = perdidas; o[O_SEGUIR] = seguir; o[O_CRUCES] = cruces; o[O_RAMA] = rama; o[O_NREV] = n_rev;
+    o[O_PASOS_REV] = pasos_rev; o[O_REV16] = rev16;
+}
