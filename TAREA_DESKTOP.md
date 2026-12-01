@@ -21,6 +21,22 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## 0a. Reparto del trabajo (pedido de la usuaria, 01/12 ~13:30)
+
+**Casi todo se hace en el desktop.** La laptop solo trae lo que publiques, hace una comprobación rápida (~1 min:
+compila, la regla de colores intacta, unas vueltas simuladas) y lo sube a la Pi. Por eso **tú validas todo** antes de
+recomendar: con `inercia=0`, la V real (`ANTICIPO_V≈0,26`, `PARAR_AVISO=True`, v3), con un verde a mitad de vuelta y en
+el simulador duro, contra el ACTUAL, y en el procesador al menos el ganador final (`validar_candidato.py`).
+
+Entrégalo **listo para la Pi** en `INFORME_DESKTOP.md`, sección "PARA LA PI":
+- qué archivos/valores cambiar exactamente (p. ej. la línea nueva de `VARIANTES["predictivo"]`,
+  `bifurcacion_decidida.PARAMETROS`, `config_carro.BUSQUEDA_PI` / `ESPERA_GIRO`); mejor aún, haz tú el cambio en esos
+  archivos (dejando la versión anterior como variante con nombre) y di "listo para subir";
+- la tabla de la validación que lo respalda.
+
+Pendiente que te toca: la laptop no alcanzó a validar el conductor de A/B/C con `inercia=0` y la V real. Hazlo tú (C ya
+viene con `inercia=0`; A y B traen 1).
+
 ## 0b. Sobre las variantes A/B/C (gracias: el análisis estuvo excelente)
 
 Tienes razón en las dos alertas: la rama bajó porque el premio era chico **y** porque la V del simulador avisaba a 15 cm
