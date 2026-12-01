@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~16:00 (v11)**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~17:50 (v13)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,65 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PRIORIDAD AHORA (01/12 ~17:50, v13): (1) FORZAR la curva en la V  (2) verde = 3 s de reversa SEGUIDOS
+
+**Estado:** la usuaria pidió **desactivar el J27**: la Pi vuelve al **D2** (`VARIANTES["predictivo"]` = D2; el J27 sigue
+como `"predictivo J27"`). Entrena con el D2 congelado. La Pi se apagó otra vez (energía) y no pude bajar la última corrida;
+tienes `registros_pi/20261201_154343_corrida013*` y `registros_pi/20261201_160007_corrida018*` y dos fotos:
+`registros_pi/foto_V_medida.webp` (la V desde arriba) y **`registros_pi/foto_entrada_V.webp` (la ENTRADA a la V)**.
+
+### (1) La V: "hay que forzar la curva, por más que se corrija"
+
+**Foto de la entrada** (el carro va de izquierda a derecha): la cinta viene en **diagonal y dobla ~45° a la DERECHA**, sigue
+**recta ~40 cm** y se divide en la V. El amarillo (7 cm a lo largo) empieza ~16 cm después de esa esquina y su borde cercano
+queda a ~14-18 cm de la división.
+
+**Lo que observa la usuaria en la pista** (textual): "el carrito viene inclinado porque viene de una curva, no queda en el
+centro de la bifurcación para elegir; cuando se le da la dirección se intenta acomodar echando reversa, pero echa mucha
+reversa y vuelve a agarrar la recta antes de llegar a la bifurcación, y en la bifurcación elige cualquier lado: siempre se va
+a la izquierda. Hay que forzar la curva de nuevo, por más que se corrija, hay que forzar esa curva."
+
+**Prueba rápida de la laptop** (simulador recalibrado, aviso −3..−9 cm, para, 800 vueltas):
+
+| V | Completa | Izq | Der |
+| --- | --- | --- | --- |
+| v10 (actual) | 92,8 % | 96 % | 88 % |
+| forzar (`cortar` 0, `avance_min` 15) | 91,5 % | 94 % | 86 % |
+| forzar + poca reversa (`buscar_atras` 10, `reversa` 8) | 91,8 % | 96 % | **60 %** |
+| forzar 18 en la der + poca reversa der | 91,5 % | 94 % | 48 % |
+
+**Contradice a la pista:** en el simulador retroceder menos EMPEORA la derecha, y en la pista retroceder mucho es justo lo que
+la hace fallar. → **El simulador todavía no reproduce la falla real.** Te pido, en orden:
+1. **Reproducir la falla**: que en el simulador el carro llegue a la V como en la pista: recién salido de la esquina de 45°
+   a la derecha (que `pista_real` tenga esa esquina ~0,40 m antes de la división), **inclinado** (rumbo sorteado −5° a −25°
+   respecto del tronco y corrido de lado) y con el aviso en el lugar medido. Comprueba con los registros que la v10 falla
+   como en la pista (reversa larga que vuelve a la recta → se va por la izquierda). Reporta la derecha según el ángulo.
+2. **Maniobra forzada**: con el sentido pedido, retroceder SOLO lo justo (que nunca vuelva a la recta antes de la división:
+   tope de reversa por odometría, p. ej. `reversa_max_cm`), y después **girar al tope hacia la rama pedida N pasos sin
+   cortar** aunque los sensores "se corrijan" (`cortar` 0, `avance_min` alto, por lado), y recién ahí seguir el borde.
+   Entrénalo (solo la V, D2 congelado, barandas, la peor rama x ángulo de llegada). Meta: derecha ≥ 95 % también
+   llegando inclinado; izquierda ≥ 98 %.
+
+### (2) Verde: la reversa de 3 s tiene que ser SEGUIDA
+
+`pi_conducir.RetrocesoVerde` suma ~3 s de reversa pero en las corridas #13 y #18 sale **en pedazos**: 0,9 s atrás → avanza
+→ 0,4 s atrás → avanza → 0,5 s atrás... En la #18 (t = 33,37 s) se ve la causa: el verde se cuenta con el carro **cruzando la
+cinta en diagonal** (perdido); al retroceder la encuentra pero la cruza de un sensor al otro en 4 pasos, la pierde, "vuelve
+al último negro" hacia adelante, y repite. En la #11 (t = 24,79 s) salió bien: ~3 s seguidos.
+
+**Pedido de la usuaria: reversa de 3 s SEGUIDOS.** Propuesta: **retroceder por el camino por donde vino** (deshacer los
+últimos movimientos: mismo giro, sentido contrario; adelante ↔ ~1,7 pasos atrás por la diferencia de velocidad, y la reversa
+lenta `rl` = 100) durante 3 s continuos, usando los sensores solo para corregir si ve la cinta centrada. Para eso:
+- **Puedes tocar `pi_conducir.py` SOLO para esto** (excepción a la regla 2): guardar en un buffer las últimas ~120 acciones
+  ejecutadas (las de verdad, sin las pausas) y crear la acción con una clase nueva (mejor en un módulo aparte, p. ej.
+  `retroceso_camino.py`, con la misma interfaz que `RetrocesoVerde`: `paso(perc, n, tiempo_acabado) -> (accion, lenta, extra)`).
+- Probarla con `sim_realista.correr(..., verde=(paso, fábrica))` contra `RetrocesoVerde`: **pasos de reversa seguidos (≥ 55
+  de 60)**, completa, termina viendo la cinta, se sale de la pista. Incluye llegadas al verde ya perdido/cruzado como la #18.
+- Actualiza `verificar_funciones.py` (F2c) y `VERSIONES.md` si cambia la funcionalidad del verde. La regla de colores no se
+  toca (el verde se sigue contando una sola vez).
+
+Lo de siempre: `git pull`, TODO OK, fila en `VERSIONES.md`, "PARA LA PI" solo si no empeora nada.
 
 ## ESTADO (01/12 ~17:20, v12): el J27 está ACTIVO en la Pi para la prueba A/B
 
