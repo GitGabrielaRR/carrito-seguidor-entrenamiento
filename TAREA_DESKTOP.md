@@ -21,6 +21,13 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## 0b. Sobre las variantes A/B/C (gracias: el análisis estuvo excelente)
+
+Tienes razón en las dos alertas: la rama bajó porque el premio era chico **y** porque la V del simulador avisaba a 15 cm
+(en la pista real son ~26 cm y el carro se detiene). Con la geometría real la v3 ya acierta la izquierda 99 %; por eso el
+entrenamiento D tiene que usar `ANTICIPO_V`/`PARAR_AVISO` y la v3. `comprometido` debe quedar en 1 salvo que la v3 con
+la geometría real muestre lo contrario.
+
 ## 1. Lo que la laptop cambió hoy (ya está en `main`) y ROMPE `sim_gpu.py`
 
 Al hacer `git pull`, `sim_gpu.py` va a fallar en sus `assert` (es esperado):
@@ -85,14 +92,11 @@ real es igual. La usuaria hasta ahora pide siempre la izquierda, así que es pri
 
 ## 4. Qué entrenar ahora (en orden)
 
-**Entrenamiento B** (después de la Tarea 1):
+**Entrenamiento D** (después de la Tarea 1):
 
 ```powershell
-py entrenar_todo.py --nombre B_v_real --tope-reversa 15 --entrenar-v --castigo-cruces 3 --castigo-rev16 0.01 --premio-rama 0.15 --partir resultados_desktop/20261201_1158*/resultados.json
+py entrenar_todo.py --nombre D_v_real --tope-reversa 15 --entrenar-v --castigo-cruces 3 --castigo-rev16 0.01 --premio-rama 0.15 --partir resultados_desktop/20261201_1158_A_equilibrada/resultados.json resultados_desktop/20261201_1201_B_anti_reversa/resultados.json resultados_desktop/20261201_1203_C_anti_zigzag/resultados.json
 ```
-
-(la carpeta `resultados_desktop/20261201_1158*` de "A_equilibrada" no está en el repositorio, solo su log: súbela;
-si no existe, usa `--partir resultados_desktop/20261201_1141/resultados.json resultados_desktop/20261201_1145/resultados.json`)
 
 con estos cambios en `entrenar_todo.py` (hazlos tú):
 1. Por defecto en cada vuelta: `S.ANTICIPO_V = 0.26`, `S.PARAR_AVISO = True`, `S.FRENO = 0.6`. Para robustez, mejor
@@ -113,7 +117,7 @@ py validar_candidato.py resultados_desktop/<carpeta>/mejor.json
 (guarda los parámetros del ganador en ese `mejor.json`; el script compara contra el ACTUAL en el simulador normal,
 con verde y en el duro, con la V real).
 
-**Entrenamiento C** (si sobra tiempo): solo la V para la rama derecha (`--premio-rama` alto, conductor fijo) y
+**Entrenamiento E** (si sobra tiempo): solo la V para la rama derecha (`--premio-rama` alto, conductor fijo) y
 reportar si hay alguna maniobra que llegue a > 70 % en la derecha sin bajar la izquierda ni las vueltas completas.
 
 ## 5. Qué poner en `INFORME_DESKTOP.md`
@@ -129,5 +133,8 @@ reportar si hay alguna maniobra que llegue a > 70 % en la derecha sin bajar la i
 - Conductor: `conductor_predictivo.VARIANTES["predictivo"]` (tope 15), `ESPERA_GIRO = 2`, `BUSQUEDA_PI = 5`.
 - V: v3 con `acercar_cm=30` (todavía **no** subida a la Pi; la sube la laptop).
 - Verde: `RetrocesoVerde` con `VOLVER_EXTRA = 8` (todavía no subido a la Pi).
-- Ganador "A_equilibrada" del desktop (`resultados_desktop/A_equilibrada_mejor.json`): **pendiente de validar** con
-  `inercia=0` y la V real; no aplicado.
+- Variantes A/B/C del desktop (`COMPARACION_VARIANTES_20261201.md`): **muy buenas en el conductor** (completa 98-99 %,
+  atascos -40 %, C con menos zigzag que el ACTUAL) pero **sus parámetros de la V (`bif_*`) se entrenaron con la geometría
+  vieja** (aviso a 15 cm, sin parar, maniobra v2) y por eso apagan `comprometido` y bajan la rama: **no usar sus `bif_*`**;
+  la V es la v3. Pendiente en la laptop: validar el conductor de C y A con `inercia=0` y la V real (`validar_candidato.py`).
+  Si sale bien, lo aplico y lo subo a la Pi aunque el entrenamiento D no haya terminado.
