@@ -134,6 +134,10 @@ M_ATRAS = C.V_REVERSA * 0.88 * C.DT
 # con llegada torcida: derecha 82 -> 91 %, izquierda 93 -> 96 %. Para volver: PARAMETROS = dict(PARAMETROS_V10).
 PARAMETROS_V10 = dict(PARAMETROS)
 PARAMETROS = dict(PARAMETROS_K)
+# (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
+# amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
+# (completa 89 -> 43 %); la pista dijo lo contrario en la #23. Si en la pista se pierde: PARAMETROS = dict(PARAMETROS_K).
+PARAMETROS = dict(PARAMETROS_K_FRENO)
 
 class ConductorBifurcacionDecidida:
     def __init__(self, base, **cambios):
