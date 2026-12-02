@@ -276,6 +276,7 @@ def correr(a, interfaz=None, estado=None):
     pasos = 0; reversa = 0; sin_linea_desde = None; motivo = "Ctrl+C"
     rama_elegida = 1 if a.rama == "izq" else -1
     velocidad = 1
+    velocidad_hasta = None                        # la velocidad 2 dura CC.CAMBIO_VELOCIDAD_SEG
     eventos = []                                  # (t, texto) para el resumen
     cuenta_acciones = {}
     forzada = None; forzada_hasta = 0.0           # acción forzada por un color (frenar / retroceder)
@@ -310,7 +311,7 @@ def correr(a, interfaz=None, estado=None):
     def aplicar(respuesta):
         """Hace lo que se decidió (por config_colores.py, la interfaz o el teclado).
         Devuelve un motivo si hay que terminar la corrida."""
-        nonlocal rama_elegida, velocidad, forzada, forzada_hasta, v2_activa, n_recto_v2, retro, retro_rapida
+        nonlocal rama_elegida, velocidad, forzada, forzada_hasta, v2_activa, n_recto_v2, retro, retro_rapida, velocidad_hasta
         t = reloj()
         if respuesta in ("izq", "der", "rama"):
             if respuesta != "rama":                 # "rama" = la que ya estaba elegida
@@ -328,6 +329,8 @@ def correr(a, interfaz=None, estado=None):
         elif respuesta in ("velocidad", "v1", "v2"):
             velocidad = (3 - velocidad) if respuesta == "velocidad" else int(respuesta[1])
             esp.velocidad(1); v2_activa = False; n_recto_v2 = 0   # la 2 la pone el ciclo, solo en recta
+            seg2 = getattr(CC, "CAMBIO_VELOCIDAD_SEG", 0)
+            velocidad_hasta = (t + seg2) if (velocidad == 2 and seg2 > 0) else None
             print(f"\n  velocidad {velocidad}" + ("  (OJO: la tabla se entrenó con la velocidad 1)"
                                                   if velocidad == 2 and a.modo == "tabla" else ""))
         elif respuesta == "parar":
@@ -341,6 +344,12 @@ def correr(a, interfaz=None, estado=None):
         perc.reiniciar(*luz.normalizar(crudo))
         while True:
             t = reloj()
+            if velocidad == 2 and velocidad_hasta is not None and t >= velocidad_hasta:   # (02/12) vuelve sola a la 1
+                velocidad = 1; velocidad_hasta = None
+                if v2_activa:
+                    esp.velocidad(1)
+                v2_activa = False; n_recto_v2 = 0
+                eventos.append((round(t, 2), f"velocidad 1 otra vez ({CC.CAMBIO_VELOCIDAD_SEG:g} s después del cambio)"))
             # 1) elegir y ejecutar la acción para este estado
             lenta = False
             if forzada == "frenar" and t < forzada_hasta:

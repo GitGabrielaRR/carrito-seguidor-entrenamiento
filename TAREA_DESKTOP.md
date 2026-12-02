@@ -3,6 +3,8 @@
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
 > **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
+## v25 (02/12): la v24 + la velocidad 2 dura 3 s y vuelve sola a la 1 (`CAMBIO_VELOCIDAD_SEG`, pedido de la usuaria). Nada más cambia: no pisar `pi_conducir.py` ni `config_colores.py`
+
 ## ✅ (02/12) LA v24 FUNCIONA EN LA PISTA: "lo hizo muy bien" (usuaria). Etiqueta `funciona-02dic-v24`
 
 La V a la derecha con reversa corta (`PARAMETROS_REVERSA_CORTA`) salió muy bien en la pista, aunque el simulador le daba

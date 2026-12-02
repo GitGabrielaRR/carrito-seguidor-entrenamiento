@@ -97,6 +97,9 @@ chequeo("F2h si se pega en el verde: el empujón va ANTES que la reversa lenta, 
         _fp.index("elif empuje:") < _fp.index("elif lenta and hasattr(act, \"reversa_lenta\")") and "retro_rapida" in _fp
         and getattr(P, "RETRO_TOPE_SEG", 0) > 0)
 
+chequeo("F2i cambiar velocidad dura 3 s y vuelve sola a la 1 (pedido 02/12)",
+        getattr(CC, "CAMBIO_VELOCIDAD_SEG", 0) == 3.0 and "velocidad_hasta" in inspect.getsource(P))
+
 print("F3. Conductor como corre en la Pi")
 c = crear("predictivo", busqueda=C.BUSQUEDA_PI, inercia=0)
 chequeo("F3a tope de reversa <= 15 (pedido)", c.max_reversa <= 15, c.max_reversa)
