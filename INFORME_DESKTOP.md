@@ -4,6 +4,41 @@
 
 ---
 
+## 02/12/2026 ~13:30: la "sin reversa" salía mal por un ERROR del desktop; corregida (reversa CORTA, no activa)
+
+La usuaria: "no tiene sentido que salga tan mal"; "no es sin reversa, es con una reversa reducida"; "el carro suele estar
+adentro de la V; si retrocede más que la V perdemos terreno".
+
+**El error (mío, de las 12:40):** tras tocar la línea seguía empujando a la derecha 8 pasos y durante 40 pasos prohibía corregir
+a la izquierda. En la V medida (tramo de 12 cm a 42° y lados PARALELOS al tronco separados 16 cm), el carro toca la rama
+derecha a ~15° y tiene que corregir un poco a la izquierda para quedarse encima: sin eso la cruzaba y se salía por fuera
+(traza paso a paso en el simulador). Por eso daba derecha 2 %.
+
+**Corregida** (`PARAMETROS_SIN_REVERSA` = `PARAMETROS_REVERSA_CORTA`, NO activa): siempre que pide la derecha, 14 pasos atrás
+(~13 cm) con la nariz a la derecha, adelante a la derecha hasta tocar la línea, 3 pasos más y después sigue la línea normal;
+tope de 18 pasos de reversa desde el amarillo; umbral 0,25. Búsqueda en la GPU (2.500 combinaciones con la reversa limitada a
+~10 cm, las 12 mejores en 10.000 vueltas) y medición final (10.000 vueltas):
+
+| Llegada a la V (luz normal) | v22 activa: der / cm atrás | K: der / cm atrás | corta 13 cm | corta ~9 cm (6 pasos) |
+| --- | --- | --- | --- | --- |
+| recta sobre la línea (como en los videos 11:44/11:47) | 89 % / 29 | 94 % / 25 | 69 % / 13 | 37 % / 9 |
+| recta, nariz 0-15° a la derecha | 90 % / 29 | 93 % / 24 | 68 % / 13 | 48 % / 9 |
+| perdido, corrido 3-7 cm a la izq, -15..40° | 63 % / 29 | 53 % / 26 | 15 % / 12 | 3 % / 8 |
+
+(Con la luz de hoy, calib 0,55-0,65, todo baja 1-4 puntos; la izquierda y "completa" no cambian con la reversa corta.)
+
+**Lectura:** en el simulador la reversa promedio es ~25-30 cm, no medio metro, y cuanto MENOS reversa, peor la derecha, de
+forma monótona, incluso llegando recto. La causa es el radio de giro MEDIDO (75 cm, `DMAX_GRADOS` 14,3, `L` 0,19): hacia
+adelante el carro necesita ~40 cm para girar 30°, y la V solo tiene ~30 cm de lado paralelo. **Si en la pista el carro gira
+más cerrado que eso, el simulador está sobrevalorando la reversa** → vale la pena volver a medir el radio de giro al tope
+(derecha e izquierda, el `der` del sorteo). El medio metro de la pista sí es sobrante: es la búsqueda hacia atrás por el
+umbral (cinta 0,31-0,36 con la calibración de hoy).
+
+**Lo que haría en la pista:** 1) v22 + `umbral=0.25` (o recalibrar): saca la reversa larga; 2) si igual retrocede de más,
+`PARAMETROS = dict(PARAMETROS_SIN_REVERSA)` (13 cm) y ver qué dice la pista; 3) medir el radio de giro real.
+
+---
+
 ## 02/12/2026 ~12:50: "esa reversa nunca es necesaria" (usuaria) + tu hallazgo de la calibración
 
 **Evidencia nueva** (`registros_pi/02dic/evidencia_usuaria/`): `video_11-44-29` (sobre el amarillo gira la nariz a la
