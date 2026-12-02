@@ -21,6 +21,47 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## 🌞 PRIORIDAD (02/12 ~12:45): que funcione con CUALQUIER LUZ. Mañana (03/12) se presenta en OTRO LUGAR
+
+Pedido de la usuaria: "me preocupa que quede pulido pero para cierta luz, y mañana presentamos en otro lugar". No
+sabemos qué luz habrá allá: fluorescente, sol por ventanas, sombras de la gente alrededor de la pista, piso distinto.
+Todo lo que se afine tiene que valer en un rango AMPLIO de luz, no solo en la de la casa.
+
+### Lo que se midió en la pista real (TCRT5000, crudos 0-4095, ver el HALLAZGO de abajo)
+
+- **Calibración de las 14:51 (ayer, de noche):** negro 2655/2898. La cinta normalizada sobre la cinta da ~0,55.
+- **Calibración de las 09:27 (hoy, de día):** negro 3624/4066. Las corridas posteriores dan ~0,31-0,36 sobre la cinta.
+  El p90 de los crudos varía de 1350 a 3960 entre corridas del mismo día.
+- **Conclusión:** la ganancia efectiva cambia ±50 % según la luz y el momento, y además puede cambiar DENTRO de una corrida
+  (manchas de sol o sombra en partes de la pista).
+
+### Tareas
+
+1. **Modelo de luz en los simuladores (GPU y procesador), sorteado por corrida:**
+   - **ganancia de la cinta:** el valor normalizado sobre la cinta entre 0,25 y 1,0 (no solo ~1);
+   - **piso del blanco:** entre 0 y 0,15 (luz ambiente infrarroja que sube el blanco);
+   - **diferencia entre sensores:** izq/der hasta ±30 %;
+   - **manchas:** tramos de pista de 20-60 cm con ganancia distinta (sol o sombra) DENTRO de la corrida;
+   - **ruido:** algo más alto que hoy.
+   Calibrar con lo medido: 0,55 de noche y 0,31-0,36 de día con la calibración vieja.
+2. **Medir TODO con ese modelo** (v19, v22/FIJA, K2) en la línea, en la V izquierda y derecha, en el verde y en los
+   colores. Reportar la tabla por nivel de luz (bajo 0,25-0,4 / medio / alto). Hoy la V usa un `umbral` fijo de 0,376 que
+   con luz de día queda POR ENCIMA de la cinta: arreglar eso es lo primero.
+3. **Hacer el código robusto a la luz** (variantes con nombre, APAGADAS; decide la laptop):
+   - **umbral relativo en la V** (y en todo lo que compare contra un número fijo: `umbral`, `PEGADO_MEDIAS`, V2_ERROR...):
+     fracción del máximo reciente de cada sensor (p. ej. 0,5 × máx de los últimos 2-3 s), o normalizar en marcha con un
+     mín/máx que se adapta despacio;
+   - **auto-calibración en marcha** opcional: ajustar blanco/negro con lo que ve en recta (la `AJUSTE_LUZ` que existe y
+     está apagada: revisar por qué se apagó y si sirve con el modelo nuevo).
+   Criterio: que en luz BAJA quede casi igual que en luz buena, sin perder nada en luz buena.
+4. **Sensor de color (TCS3200):** también depende de la luz. La clasificación es relativa al blanco calibrado. Probar en el
+   simulador o con los datos de calibración variaciones de ±40 % en la intensidad y de color de luz (cálida/fría) y
+   decir si hace falta algo más que recalibrar en el lugar.
+5. **Guía para la presentación** en `INFORME_DESKTOP.md`: qué calibrar al llegar (cinta y colores), en qué orden, dónde
+   poner el carro para calibrar, y qué números mirar para saber que quedó bien (p. ej. cinta normalizada > 0,6).
+6. **Siempre sobre la última versión** (`git pull`; base v19, hoy v22) y `verificar_funciones.py` en TODO OK antes de
+   publicar.
+
 ## ⚠️ HALLAZGO (02/12 ~12:30): la diferencia entre ayer y hoy es la CALIBRACIÓN de la cinta, no el código
 
 Valor normalizado (mediana) cuando un sensor está sobre la cinta:
