@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~19:50 (v15 en la pista)**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~21:00 (v16)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,31 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## PISTA COMPLETA (01/12 ~21:00): foto para ajustar el simulador → `registros_pi/foto_pista_completa.webp`
+
+La usuaria mandó la foto de la pista entera (tomada de pie, en perspectiva; las láminas blancas son cuadradas e iguales, sirven
+de escala). Descripción (en la foto: arriba = lado de la V):
+
+- **Octágono irregular**, cinta negra; el carro va en **sentido HORARIO** (todas las esquinas a la DERECHA, de ~45°).
+- Lados en orden de recorrido, empezando por el ROJO: **derecho (rojo)** → diagonal abajo-derecha → **inferior (verde)** →
+  diagonal abajo-izquierda → **izquierdo (azul)** → diagonal arriba-izquierda → **superior (amarillo y la V)** → diagonal
+  arriba-derecha → otra vez el derecho. Coincide con los registros (#23: rojo 4,5 s → verde 46 s → azul 97 s → amarillo 150 s).
+- **Las cuatro marcas van por DENTRO del octágono** (a la derecha del carro, por donde pasa el sensor de color), separadas de la
+  cinta: rojo a media altura del lado derecho; verde en la mitad izquierda del lado inferior (más cerca de la esquina de la
+  diagonal abajo-izquierda); azul a media altura del lado izquierdo; amarillo al empezar el lado superior, justo después de la
+  esquina de la diagonal arriba-izquierda, y después la V (hexágono alargado) en la mitad derecha del lado superior.
+- Los lados derecho, inferior e izquierdo se ven más largos que las diagonales; el superior (con la V) es el más corto de los
+  lados rectos. La pista ocupa ~4 x 4 láminas.
+
+**Tarea:**
+1. Comparar `optimizar_pista_real.pista_real` con la foto (proporciones de lados y diagonales usando las láminas como escala) y
+   ajustar las longitudes. Si necesitas medidas exactas, escribe en el informe cuáles (p. ej. largo de cada lado y diagonal,
+   tamaño de una lámina) y la laptop se las pide a la usuaria.
+2. Poner en el simulador las **cuatro marcas en su lugar** (rojo, verde, azul además del amarillo), con sus acciones reales
+   (rojo = velocidad 2 solo en rectas, verde = reversa de 3 s "camino", azul = frenar 10 s), para que el entrenamiento vea
+   la vuelta completa como en la pista.
+3. `--verificar` GPU = CPU y validar la K/D2 actuales en la pista nueva antes de seguir entrenando la V derecha.
 
 ## AVISO (01/12 ~20:45, v16): arreglado un BLOQUEO en el verde (corrida #26)
 
