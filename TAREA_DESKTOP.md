@@ -3,6 +3,8 @@
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
 > **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
+## ✅ (02/12) LA v27 FUNCIONA EXCELENTE (usuaria): etiqueta `funciona-02dic-v27`, copia exacta en `versiones/funciona-02dic-v27/`. Es la base para todo lo nuevo; lo tuyo queda APAGADO hasta que la laptop lo active
+
 ## v27 (02/12): velocidad 2 evidente (`pi_conducir.V2_TODO_AVANCE`) + aviso en la interfaz. A prueba; la v26 es la última aprobada. En el simulador no cambia nada (la lógica solo actúa con el ESP32 real)
 
 ## ✅ (02/12) LA v26 FUNCIONA EN LA PISTA ("mejor"): etiqueta `funciona-02dic-v26`; base para todo lo nuevo
