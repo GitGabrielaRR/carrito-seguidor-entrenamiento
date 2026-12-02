@@ -173,6 +173,17 @@ PARAMETROS_FIJA = dict(PARAMETROS_K, fija_der=1, fija_rev=23, fija_av_min=1, fij
 # (02/12/2026 ~12:15, laptop) v22 ACTIVA: la FIJA del desktop solo cuando el carro llega PERDIDO a la V (como en las 5
 #   corridas #48-#52); si llega viendo la cinta, la K. Simulador del desktop con la llegada de la pista: derecha K2 40 % ->
 #   FIJA 74 %. Para volver: v21 = dict(PARAMETROS_K2); v19 = dict(PARAMETROS_K).
+# (02/12/2026 ~12:40, DESKTOP) PEDIDO DE LA USUARIA tras los videos 11:29-11:47 ("no entiendo la necesidad de esa reversa:
+#   nunca va a ser necesaria tanta reversa ni saltarse la línea"): la V a la DERECHA SIN la reversa grande. NO activa (decide la
+#   laptop). Solo pidiendo la derecha (la izquierda = K): 2 pasos atrás con la nariz a la derecha (solo para orientar), adelante
+#   al tope a la derecha hasta tocar la línea, 8 más empujando a la derecha; si pierde la línea la busca ADELANTE a la derecha
+#   (busca_atras 0, busca_fin 25), nunca atrás; tope DURO de reversa: 4 pasos en total desde el amarillo y sigue 40 pasos
+#   después de la maniobra (el conductor tampoco puede volver pasando el amarillo); en esos pasos, ir recto o a la izquierda
+#   = girar a la derecha (post_bloqueo 40 + post_forzar). umbral 0,25: con la calibración de hoy la cinta se lee 0,31-0,36
+#   (hallazgo de la laptop) y con 0,376 la maniobra no la "veía". Para probarlo: PARAMETROS = dict(PARAMETROS_SIN_REVERSA).
+PARAMETROS_SIN_REVERSA = dict(PARAMETROS_K, fija_der=1, fija_rev=2, fija_av_min=1, fija_av_max=40, fija_tras=8, busca=5,
+                              busca_atras=0, busca_fin=25, rev_presupuesto=4, post_avance=40, post_bloqueo=40, post_forzar=1,
+                              umbral=0.25)
 PARAMETROS = dict(PARAMETROS_FIJA, fija_si_perdido=1)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor

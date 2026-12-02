@@ -4,6 +4,41 @@
 
 ---
 
+## 02/12/2026 ~12:50: "esa reversa nunca es necesaria" (usuaria) + tu hallazgo de la calibración
+
+**Evidencia nueva** (`registros_pi/02dic/evidencia_usuaria/`): `video_11-44-29` (sobre el amarillo gira la nariz a la
+derecha y avanza a la división: bien) y `video_11-47-28` (tras el amarillo **retrocede hasta pasar la esquina** y aparece sobre
+la diagonal anterior; luego vuelve y entra a la V). La usuaria: "no entiendo la necesidad de esa reversa; nunca va a ser
+necesaria tanta reversa ni saltarse la línea".
+
+**Recomendación principal (bajo riesgo): tu hallazgo.** Con la calibración de hoy la cinta se lee 0,31-0,36, por debajo del
+`umbral` 0,376 de la V: la maniobra "no ve" la cinta, cree que está perdida y **se pone a buscar hacia atrás** (la reversa
+larga y saltarse la línea salen de ahí). Arreglo: **recalibrar con la luz del día** y/o **`umbral` de la V a 0,25**. En el
+simulador (calibración de hoy simulada, cinta ~0,33): K con umbral 0,25 = derecha 53 → 55 % en la llegada de la pista, el
+resto igual → no empeora nada. `PARAMETROS = dict(PARAMETROS_FIJA, fija_si_perdido=1, umbral=0.25)` sería la v22 + eso.
+
+**La reversa que ROTA el carro sí hace falta (física):** radio de giro ~75 cm (ruedas a 14,3°). Para que la nariz apunte
+20-30° a la derecha hay que recorrer ~25-40 cm girando; la rama se abre a 42°: solo hacia adelante desde la división el carro no
+alcanza a girar. La que sobra es la de "buscar a ciegas" (`busca_atras` 18 y el D2 en bucle tras la maniobra), y esa la
+dispara sobre todo el umbral.
+
+**Variante pedida por la usuaria, `PARAMETROS_SIN_REVERSA` (NO activa):** derecha con 2 pasos atrás (solo orientar),
+adelante-derecha hasta tocar la línea, 8 más empujando, búsqueda solo ADELANTE, tope duro de 4 pasos de reversa desde el
+amarillo y 40 pasos después (forzando la derecha), umbral 0,25. **En el simulador sale muy mal**:
+
+| GPU, 10.000 vueltas, calibración de hoy | Pista: completa / izq / der | Centrado: completa / izq / der |
+| --- | --- | --- |
+| K (v19) | 78,5 / 84,5 / 53,4 % | 88,2 / 95,1 / 93,3 % |
+| **v22 activa** (FIJA si perdido) | 78,6 / 82,8 / **62,2 %** | 84,1 / 94,8 / 89,1 % |
+| v22 sin búsqueda atrás (`busca_atras` 0) | 39,8 / 64,5 / 41,9 % | 33,2 / 95,2 / 91,7 % |
+| SIN_REVERSA | 11,6 / 67,6 / 2,8 % | 8,6 / 94,7 / 26,3 % |
+
+(`busca_atras` es común a las dos ramas: quitarlo también baja la izquierda.) En el simulador, sin retroceder el carro perdido no
+se recupera; la pista puede decir otra cosa, por eso queda lista para probar. Orden sugerido para la pista: 1) recalibrar /
+umbral 0,25 con la v22; 2) si igual se va para atrás, `PARAMETROS_SIN_REVERSA`.
+
+---
+
 ## 02/12/2026 ~12:00: la V a la DERECHA (TAREA v21) — evidencia nueva, simulador que SÍ falla, y la maniobra fija de la usuaria
 
 **La Pi no cambia** (v19/v21 congeladas): todo lo nuevo son variantes con nombre, apagadas. `verificar_funciones.py`: TODO OK.
