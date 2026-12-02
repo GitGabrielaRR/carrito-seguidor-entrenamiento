@@ -46,7 +46,18 @@ PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, ava
                   acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=2, acercar_der=0,
                   buscar_atras_der=2, reversa_der=-1, avance_der=-1, atras_tronco=0, atras_tronco_der=-1, atras_tronco_dos=0,
                   reversa_max_cm=0, ventana_ad=0, busca_fin=0, borde_min=0, post_bloqueo=0,
-                  rev_presupuesto=0, post_avance=0, post_forzar=0)
+                  rev_presupuesto=0, post_avance=0, post_forzar=0,
+                  reversa_ver=0, reversa_ver_min=4, reversa_ver_extra=1, busca_ciclos=0, busca_atras_ciclo=6, busca_ciclo_recto=0)
+# reversa_ver / busca_ciclos (02/12/2026, laptop, corridas #48-#51 con video: 2 V a la derecha bien y 2 mal). Por defecto
+#   0 = como antes.
+#   reversa_ver = 1: la `reversa` (nariz hacia la rama) deja de ser a ciegas: si los sensores VEN la cinta después de
+#     `reversa_ver_min` pasos, retrocede solo `reversa_ver_extra` pasos más y pasa al avance. En las buenas (#48, #51) la
+#     cinta aparecía en los pasos 10-12 de 12 (justo al final); en las malas (#49, #50) en el paso 7 y seguía 4-5 pasos
+#     más, cruzaba la línea y el avance a la derecha (16 pasos) no tocaba la rama.
+#   busca_ciclos > 0: si pierde la cinta siguiendo el borde, en vez de `busca` adelante + `busca_atras` (18) atrás y
+#     terminar perdido (el conductor normal hacía 1 adelante + 15 atrás en bucle y se iba hasta antes del amarillo), hace
+#     `busca_ciclos` ciclos de `busca` pasos ADELANTE hacia la rama + `busca_atras_ciclo` pasos ATRÁS con la nariz hacia la
+#     rama (vuelta de 3 puntos que va girando el carro hacia el lado pedido, sin irse para atrás). Respeta reversa_max_cm.
 # post_forzar = 1 (pedido de la usuaria: "luego de hacer reversa sigue forzando derecha"): en los pasos de post_bloqueo,
 #   avanzar recto también se cambia por avanzar girando hacia la rama pedida (no solo bloquear la otra). 0 = como antes.
 # rev_presupuesto / post_avance (01/12/2026 ~20:40, desktop; pedido de la usuaria tras la corrida #23: "al tocar amarillo se
@@ -85,6 +96,12 @@ PARAMETROS_K = dict(PARAMETROS, buscar_atras=33, reversa=3, giro_reversa=1, avan
 #   forzando la dirección marcada 6 pasos después (post_bloqueo + post_forzar). NO activo. En el simulador sale MUCHO peor
 #   (completa 89 -> 44 %, derecha torcida 86 -> 75 %), pero el simulador contradice a la pista en la reversa de la V.
 #   Para probarlo: PARAMETROS = dict(PARAMETROS_K_FRENO) y en conductor_predictivo.VARIANTES["predictivo"] deriv_reset=1.
+# (02/12/2026, laptop) K2 = K + reversa hasta ver la cinta + búsqueda en ciclos hacia la rama (ver arriba). ACTIVA a pedido
+#   de la usuaria para probar en la pista mientras el desktop la valida y la afina. Para volver a la K (v19):
+#   PARAMETROS = dict(PARAMETROS_K).
+#   Simulador (1500 vueltas): K der 95,2 %; K + reversa_ver (min 6) der 93,6 %, completa 91,6 -> 92,4 %; los ciclos de
+#   búsqueda bajan la derecha a 77-87 %: quedan APAGADOS (busca_ciclos = 0) para que el desktop los afine.
+PARAMETROS_K2 = dict(PARAMETROS_K, reversa_ver=1, reversa_ver_min=6, reversa_ver_extra=1, busca_ciclos=0)
 PARAMETROS_K_FRENO = dict(PARAMETROS_K, rev_presupuesto=20, post_avance=20, post_bloqueo=6, post_forzar=1)
 PARAMETROS_V9 = dict(PARAMETROS, buscar_atras=33, ventana=42, busca_atras=13, memoria=1, atras_extra_der=0,
                      buscar_atras_der=-1)
@@ -133,7 +150,7 @@ M_ATRAS = C.V_REVERSA * 0.88 * C.DT
 # corrija" (el carro llega torcido de la esquina, retrocede hasta la recta y se va a la izquierda). En el simulador
 # con llegada torcida: derecha 82 -> 91 %, izquierda 93 -> 96 %. Para volver: PARAMETROS = dict(PARAMETROS_V10).
 PARAMETROS_V10 = dict(PARAMETROS)
-PARAMETROS = dict(PARAMETROS_K)
+PARAMETROS = dict(PARAMETROS_K2)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
 # (completa 89 -> 43 %); la pista dijo lo contrario en la #23. Si en la pista se pierde: PARAMETROS = dict(PARAMETROS_K).
@@ -153,6 +170,7 @@ class ConductorBifurcacionDecidida:
         self.lado = 0; self.fase = None; self.n = 0; self.n_fase = 0; self.ultimo = 0
         self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
         self.n_tronco = 0; self.n_ad = 0; self.n_borde = 0; self.n_post = 0; self.n_rev_v = 0; self.n_post_av = 0
+        self.n_ver = -1; self.busca_en_atras = False
         if hasattr(self.base, "reiniciar"):
             self.base.reiniciar()
 
@@ -161,6 +179,7 @@ class ConductorBifurcacionDecidida:
         self.lado = lado; self.fase = "acercar" if self.acercar_cm else "buscar_atras"; self.n = 0; self.n_fase = 0
         self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
         self.n_ad = 0; self.n_borde = 0; self.n_post = 0; self.n_rev_v = 0; self.n_post_av = 0
+        self.n_ver = -1; self.busca_en_atras = False
 
     @property
     def activo(self):
@@ -275,7 +294,11 @@ class ConductorBifurcacionDecidida:
             else:
                 return ATRAS[0]
         if self.fase == "reversa":                  # 1) nariz hacia el lado pedido
-            if self.n_fase > self._lado("reversa"):
+            if self.reversa_ver and self.n_ver < 0 and not perc.is_lost and self.n_fase > self.reversa_ver_min:
+                self.n_ver = 0                      # reversa_ver: ya la ve; solo unos pasos más
+            if self.n_ver >= 0:
+                self.n_ver += 1
+            if self.n_fase > self._lado("reversa") or self.n_ver > self.reversa_ver_extra:
                 self._cambiar("atras_recto")
             else:
                 return ATRAS[-lado if self.giro_reversa else 0]
@@ -305,6 +328,19 @@ class ConductorBifurcacionDecidida:
             if perc.is_lost:
                 self.perdido += 1
                 hacia = lado if self.comprometido else (self.ultimo if self.memoria else lado)
+                if self.busca_ciclos:               # ciclos cortos adelante/atrás girando hacia la rama
+                    ciclo = self.busca + self.busca_atras_ciclo
+                    k = self.perdido - 1
+                    self.busca_en_atras = False
+                    if k < ciclo * self.busca_ciclos:
+                        if k % ciclo < self.busca or tope:
+                            return ADELANTE[hacia]
+                        self.busca_en_atras = True
+                        return ATRAS[0 if self.busca_ciclo_recto else -hacia]
+                    if k < ciclo * self.busca_ciclos + self.busca_fin:
+                        return ADELANTE[hacia]
+                    self._terminar()
+                    return self.base(perc)
                 if self.perdido <= self.busca:
                     return ADELANTE[hacia]
                 if self.perdido <= self.busca + self.busca_atras:
@@ -315,9 +351,9 @@ class ConductorBifurcacionDecidida:
                     return ADELANTE[hacia]          # busca_fin: no terminar atrás y perdido: seguir hacia la rama
                 self._terminar()
                 return self.base(perc)
-            if self.perdido > self.busca:          # la reencontró retrocediendo: ganar ángulo antes de avanzar
-                self.n_extra = self.atras_extra + (self.atras_extra_der if lado < 0 else 0)
-            self.perdido = 0
+            if (self.busca_en_atras if self.busca_ciclos else self.perdido > self.busca):   # la reencontró retrocediendo:
+                self.n_extra = self.atras_extra + (self.atras_extra_der if lado < 0 else 0)   # ganar ángulo
+            self.perdido = 0; self.busca_en_atras = False
             self.n_borde += 1                       # un paso más siguiendo el borde con la cinta vista
             if afuera >= self.umbral:
                 giro = lado             # la cinta sigue hacia afuera: girar hacia el lado pedido

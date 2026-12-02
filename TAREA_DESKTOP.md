@@ -21,6 +21,27 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## ⭐ v21 (02/12 ~11:00): TRABAJAR SOBRE ESTA VERSIÓN (git pull). TODO lo demás de la v19 funciona en la pista: no tocarlo
+
+**Qué pasó:** corridas #48-#51 (V a la DERECHA, la usuaria grabó video): 2 bien (#48, #51) y 2 mal (#49, #50).
+Análisis completo: `registros_pi/02dic/analisis_V_corridas48-51.md` (CSV de las 4 corridas en la misma carpeta).
+- La K es a ciegas: atrás recto 4, `reversa_der` 12 atrás-izq, adelante-der 11+5, atrás-izq 18.
+- En las buenas la cinta aparece en los pasos 10-12 de la reversa; en las malas en el paso 7, sigue 4-5 pasos, cruza la
+  línea y el avance a la derecha no toca la rama.
+- Después, perdido, el conductor normal hace "1 adelante + 15 atrás" en bucle y se va para atrás pasando el amarillo.
+- OJO: el simulador da a la K 95 % a la derecha, pero en la pista fue 2 de 4. El simulador NO reproduce esta falla: lo
+  primero es recalibrarlo con estas 4 corridas (posición/ángulo de llegada: en las 4 el carro estaba perdido a mitad del
+  zigzag al contar el amarillo).
+
+**Activo en la Pi (v21):** `PARAMETROS_K2` = K + `reversa_ver=1, reversa_ver_min=6, reversa_ver_extra=1`.
+
+**Tareas:**
+1. Recalibrar el simulador de la V con #48-#51 hasta que la K falle como en la pista.
+2. Afinar `reversa_ver_min` / `reversa_ver_extra`.
+3. Afinar la parte 2, `busca_ciclos` / `busca_atras_ciclo` / `busca_ciclo_recto` (hoy APAGADA). La idea de la usuaria es que
+   no retroceda tanto y se vaya al lado indicado; con 1-4 ciclos la derecha bajó a 77-87 % en mi simulador.
+4. Publicar con `py verificar_funciones.py` en TODO OK y avisar en INFORME_DESKTOP.md.
+
 ## v20 (02/12): SOLO cambió `interfaz_carro.py`
 
 Se agregó el número de corrida grande en la barra de arriba (para que la usuaria diga "la corrida #41").
