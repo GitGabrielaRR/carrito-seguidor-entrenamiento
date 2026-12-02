@@ -21,10 +21,27 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## 🔴 URGENTE (02/12 ~11:05): la V a la DERECHA falla en la pista. LEER `registros_pi/02dic/PROBLEMA_V_DERECHA.md`
+
+- **Resultado en la pista:** 2 de 5 a la derecha (#48, #51 bien; #49, #50 mal con la v19; #52 mal con la v21, se fue
+  por la IZQUIERDA). El simulador le da 95 % a la K: no reproduce la falla.
+- **Lo que hay en `registros_pi/02dic/`:**
+  - CSV y resúmenes de las 5 corridas, y `lineas_de_tiempo_48-52.txt`;
+  - en `videos/`, 4 videos de la usuaria (#48-#51) y hojas de cuadros en jpg.
+- **Trabajar SOBRE LA ÚLTIMA VERSIÓN** (`git pull`, hoy la v21). Todo lo demás de la v19 (regla de colores, verde de 3 s
+  seguidos, PEGADO, conductor D2, reloj monótono, reinicio del ESP32, PWM 110, número de corrida en la interfaz) FUNCIONA
+  en la pista: no se toca ni se copia nada viejo encima.
+- **Tareas (detalle en el .md):**
+  1. Recalibrar el simulador de la V con estas corridas hasta que la K falle ~50 % a la derecha como en la pista.
+  2. Buscar una maniobra a la derecha que no retroceda tanto y se vaya hacia el lado indicado, y que no termine en la
+     división dejando que el conductor normal elija la otra rama.
+  3. No empeorar la izquierda.
+  4. Publicar con `verificar_funciones.py` en TODO OK y explicar en `INFORME_DESKTOP.md` qué activar.
+
 ## ⭐ v21 (02/12 ~11:00): TRABAJAR SOBRE ESTA VERSIÓN (git pull). TODO lo demás de la v19 funciona en la pista: no tocarlo
 
 **Qué pasó:** corridas #48-#51 (V a la DERECHA, la usuaria grabó video): 2 bien (#48, #51) y 2 mal (#49, #50).
-Análisis completo: `registros_pi/02dic/analisis_V_corridas48-51.md` (CSV de las 4 corridas en la misma carpeta).
+Análisis completo: `registros_pi/02dic/PROBLEMA_V_DERECHA.md` (CSV de las 4 corridas en la misma carpeta).
 - La K es a ciegas: atrás recto 4, `reversa_der` 12 atrás-izq, adelante-der 11+5, atrás-izq 18.
 - En las buenas la cinta aparece en los pasos 10-12 de la reversa; en las malas en el paso 7, sigue 4-5 pasos, cruza la
   línea y el avance a la derecha no toca la rama.

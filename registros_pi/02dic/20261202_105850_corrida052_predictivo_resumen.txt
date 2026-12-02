@@ -1,0 +1,24 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #52
+Parado: se pidió parar.
+636 pasos (35.9 s), 47.8% en reversa.
+Segmentos de color: rojo 0, verde 0, azul 0, amarillo (bifurcaciones) 1.
+Registro guardado en registros/20261202_105850_corrida052_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.594594594594595, 'negro': 3624}, 'der': {'blanco': 15.378378378378379, 'negro': 4066}, 'fecha': '2026-12-02 09:27'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '105', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq          195   30.7 %
+  adelante-der       148   23.3 %
+  girando-quieto     102   16.0 %
+  adelante-izq        82   12.9 %
+  atras-der           53    8.3 %
+  adelante-centro     52    8.2 %
+  atras-centro         4    0.6 %
+
+Eventos (1):
+  t   21.38 s  AMARILLO:elegir_rama->der
