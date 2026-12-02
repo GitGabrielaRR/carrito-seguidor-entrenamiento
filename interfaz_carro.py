@@ -103,6 +103,7 @@ var_velocidad = tk.IntVar(value=1)
 var_simulador = tk.BooleanVar(value=False)
 var_linea = tk.StringVar(value="")
 var_corrida = tk.StringVar(value="")
+var_vel_aviso = tk.StringVar(value="")
 
 principal = ttk.Frame(root, padding=10)
 principal.pack(fill="both", expand=True)
@@ -115,6 +116,9 @@ ttk.Label(barra_superior, textvariable=var_estado_com).pack(side="left", padx=(6
 # (02/12/2026) número de corrida grande y siempre visible, para las pruebas (pedido de la usuaria)
 ttk.Label(barra_superior, textvariable=var_corrida, font=("Arial", 16, "bold"),
           foreground="#1f4e9c").pack(side="right")
+# (02/12/2026) aviso grande mientras dura la velocidad 2 (para que se note en la presentación)
+ttk.Label(barra_superior, textvariable=var_vel_aviso, font=("Arial", 16, "bold"),
+          foreground="#d35400").pack(side="right", padx=(0, 20))
 
 contenido = ttk.Frame(principal)
 contenido.pack(fill="both", expand=True)
@@ -972,6 +976,9 @@ def actualizar_corrida(e):
 def actualizar_interfaz():
     e = estado
     actualizar_corrida(e)
+    aviso = "VELOCIDAD 2" if (e.get("corriendo") and e.get("velocidad") == 2) else ""
+    if var_vel_aviso.get() != aviso:
+        var_vel_aviso.set(aviso)
     if e.get("falla"):
         var_estado_carro.set("ERROR")
         var_estado_com.set("Error")
