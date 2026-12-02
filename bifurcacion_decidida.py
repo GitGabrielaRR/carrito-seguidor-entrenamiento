@@ -80,6 +80,12 @@ PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, ava
 #   derecha llegando torcido 82 -> 91 % (a +25° 71 -> 92 %; a +25° y 2 cm a la izquierda 51 -> 80 %), izquierda 93 -> 96 %.
 #   Para probarlo: PARAMETROS = dict(PARAMETROS_K). Ver INFORME_DESKTOP.md.
 PARAMETROS_K = dict(PARAMETROS, buscar_atras=33, reversa=3, giro_reversa=1, avance_min=2, avance=16, cortar=0, ventana=43, busca=5, busca_atras=18, umbral=0.376, atras_extra=0, atras_extra_der=8, comprometido=1, memoria=1, buscar_atras_der=4, reversa_der=12, avance_der=11, atras_tronco=4, atras_tronco_der=11, atras_tronco_dos=1, reversa_max_cm=20, ventana_ad=0, acercar_cm=0, volver=0)
+# (01/12/2026 ~21:10, DESKTOP) PRUEBA EN LA PISTA elegida por la usuaria ("la literal"): la K + bloqueo de reversa al tocar
+#   amarillo (máx. 20 pasos de reversa en total desde el aviso; el límite sigue 20 pasos después de la maniobra) y seguir
+#   forzando la dirección marcada 6 pasos después (post_bloqueo + post_forzar). NO activo. En el simulador sale MUCHO peor
+#   (completa 89 -> 44 %, derecha torcida 86 -> 75 %), pero el simulador contradice a la pista en la reversa de la V.
+#   Para probarlo: PARAMETROS = dict(PARAMETROS_K_FRENO) y en conductor_predictivo.VARIANTES["predictivo"] deriv_reset=1.
+PARAMETROS_K_FRENO = dict(PARAMETROS, rev_presupuesto=20, post_avance=20, post_bloqueo=6, post_forzar=1)
 PARAMETROS_V9 = dict(PARAMETROS, buscar_atras=33, ventana=42, busca_atras=13, memoria=1, atras_extra_der=0,
                      buscar_atras_der=-1)
 # (01/12/2026 ~15:10, laptop, optimizar_v.py con la V MEDIDA: aviso 3-9 cm después de la división y para; 160 x 200

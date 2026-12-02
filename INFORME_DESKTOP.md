@@ -4,6 +4,23 @@
 
 ---
 
+## PARA LA PI — PRUEBA ELEGIDA POR LA USUARIA (01/12 ~21:10): "la literal" (bloqueo de reversa al tocar amarillo)
+
+La usuaria eligió probar en la pista el bloqueo de reversa literal. Está listo, **no activo** (decide/activa la laptop):
+
+1. `bifurcacion_decidida.py`: `PARAMETROS = dict(PARAMETROS_K_FRENO)` — la K + `rev_presupuesto` 20 (máx. 20 pasos de
+   reversa en total desde el amarillo), `post_avance` 20 (el límite sigue 20 pasos tras la maniobra), `post_bloqueo` 6 +
+   `post_forzar` 1 (6 pasos después, avanzar siempre girando hacia la rama marcada).
+2. `conductor_predictivo.py`: en `VARIANTES["predictivo"]` agregar `deriv_reset=1` (arreglo del giro a la izquierda de la
+   V1 de la #23; neutro en el simulador).
+3. `verificar_funciones.py` debe seguir en TODO OK (lo está con estos cambios como variante) y fila v16 en `VERSIONES.md`.
+
+**Advertencia:** en el simulador esta combinación sale mucho peor (llegada torcida: completa 89 → 44 %, derecha 86 → 75 %;
+sin torcer: completa 91 → 43 %, derecha 94 → 93 %): el simulador dice que sin poder retroceder el carro no reencuentra la
+cinta. La pista dijo lo contrario en la #23, por eso se prueba ahí. Lo que hay que mirar: si en la V pidiendo la derecha ya
+no se va hacia atrás y si después de la V sigue la pista (que no se pierda avanzando sin cinta). Si se pierde, volver a
+`PARAMETROS_K` o probar `rev_presupuesto` 25-30.
+
 ## 01/12/2026 ~21:00: la V1 de la #23 (falló pidiendo la derecha): causa encontrada en el registro + bloqueo de reversa
 
 ### 1. Por qué giró a la IZQUIERDA al terminar la maniobra (registro de la #23)
