@@ -1,0 +1,26 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #69
+Parado: se pidió parar.
+203 pasos (10.6 s), 71.9% en reversa.
+Segmentos de color: rojo 1, verde 0, azul 0, amarillo (bifurcaciones) 0.
+Registro guardado en registros/20261202_122307_corrida069_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: der
+Calibración de la cinta: {'izq': {'blanco': 16.13157894736842, 'negro': 2033}, 'der': {'blanco': 21.394736842105264, 'negro': 2722}, 'fecha': '2026-12-02 12:16'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '105', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-der           92   45.3 %
+  atras-izq           32   15.8 %
+  girando-quieto      23   11.3 %
+  adelante-der        21   10.3 %
+  adelante-izq        15    7.4 %
+  adelante-centro     10    4.9 %
+  atras-centro        10    4.9 %
+
+Eventos (3):
+  t    2.47 s  retroceder por el camino: plan de 88 pasos en reversa
+  t    2.47 s  ROJO:retroceder
+  t    5.51 s  retroceder: terminó sin ver la cinta, sigue el conductor

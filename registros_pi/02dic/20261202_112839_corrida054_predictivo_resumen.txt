@@ -1,0 +1,30 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #54
+Parado: se pidió parar.
+568 pasos (33.8 s), 57.9% en reversa.
+Segmentos de color: rojo 1, verde 0, azul 0, amarillo (bifurcaciones) 1.
+Registro guardado en registros/20261202_112839_corrida054_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.594594594594595, 'negro': 3624}, 'der': {'blanco': 15.378378378378379, 'negro': 4066}, 'fecha': '2026-12-02 09:27'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '105', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq          180   31.7 %
+  adelante-der       100   17.6 %
+  atras-der           91   16.0 %
+  girando-quieto      86   15.1 %
+  adelante-izq        61   10.7 %
+  adelante-centro     36    6.3 %
+  atras-centro        14    2.5 %
+
+Eventos (7):
+  t   19.97 s  AMARILLO:elegir_rama->der
+  t   25.14 s  ROJO: ignorado (no avanzó 10 cm desde el color anterior)
+  t   25.81 s  BLANCO: ignorado (no avanzó 10 cm desde el color anterior)
+  t   26.99 s  ROJO: ignorado (no avanzó 10 cm desde el color anterior)
+  t   29.41 s  retroceder por el camino: plan de 52 pasos en reversa
+  t   29.41 s  ROJO:retroceder
+  t   32.42 s  retroceder: terminó sin ver la cinta, sigue el conductor
