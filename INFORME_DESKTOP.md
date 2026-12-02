@@ -18,6 +18,13 @@
 - `foto_V_amarillo_1/2.png`: al contar el amarillo el carro está bien alineado sobre el tronco, con la barra de sensores
   en la división. **La llegada no es mala; el problema empieza después.**
 
+- **3 videos más** (`video_11-36-46.mp4`, `video_11-37-53.mp4`, `video_11-38-42.mp4` + `cuadros_*`; el `11.37.53 (1)` que
+  mandó era el mismo archivo): en los tres el carro se detiene en el amarillo con los sensores en la división, se responde
+  la rama y **entra al hexágono y lo recorre SIN volver para atrás**; en los últimos cuadros va dentro del hexágono por la rama
+  más cercana a la cámara (= la DERECHA del carro, según tu convención de los videos) y en el de 11:37 ya sale por el otro
+  extremo. Parecen **salidas buenas a la derecha**. No sé qué versión corría ni tengo los registros: **cruzarlos con las
+  corridas de esa hora** (¿qué cambió respecto de la #54 de las 11:29, que se fue para atrás?).
+
 **Interpretación:** la falla no es "elegir mal en la división" sino que **el carro camina para atrás hasta la esquina y
 pierde la V**. Coincide con #49/#50 (cuando la maniobra termina perdida, el D2 hace "1 adelante + 15 atrás" en bucle y pasa
 el amarillo). Por eso la idea de la usuaria va directo al problema: **al tocar el amarillo, reversa con tope DURO (también
