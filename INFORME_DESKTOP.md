@@ -4,6 +4,30 @@
 
 ---
 
+## 02/12/2026 ~14:45: LUZ, primera medición (prioridad de TAREA_DESKTOP) — con el modelo que ya tiene el simulador
+
+Antes de agregar el modelo de luz nuevo (piso del blanco, diferencia entre sensores, manchas, que vienen después), barrido de
+la GANANCIA de la cinta (`calib`; la cinta se lee ≈ calib × brillo de zona 0,55-1) con lo que ya existe. GPU, 5.000 vueltas
+por nivel, llegada a la V por defecto. completa / izq / der:
+
+| Luz (calib) | v19 (K) | v22 | v23 | **v24 activa (corta)** | TRAMOS |
+| --- | --- | --- | --- | --- | --- |
+| muy baja 0,25-0,35 | 51 / 62 / 59 % | 48 / 62 / 56 % | 47 / 62 / 57 % | 50 / 61 / 44 % | 46 / 62 / 55 % |
+| baja 0,35-0,5 | 82 / 91 / 89 % | 79 / 91 / 84 % | 78 / 90 / 84 % | 82 / 90 / **63 %** | 75 / 90 / 81 % |
+| hoy 0,55-0,65 | 89 / 95 / 93 % | 85 / 94 / 89 % | 84 / 94 / 89 % | 88 / 93 / **68 %** | 82 / 94 / 86 % |
+| media 0,65-0,8 | 90 / 96 / 94 % | 85 / 95 / 90 % | 85 / 95 / 90 % | 90 / 94 / **69 %** | 83 / 95 / 87 % |
+| buena 0,8-1,1 | 92 / 97 / 95 % | 88 / 96 / 90 % | 88 / 96 / 90 % | 92 / 95 / **70 %** | 86 / 96 / 89 % |
+
+- Entre 0,35 y 1,1 todo se sostiene (baja 5-10 puntos en la luz baja). **Por debajo de ~0,35 se cae TODO** (también la
+  conducción normal: completa ~50 %), no solo la V → en el lugar nuevo la calibración tiene que dejar la cinta normalizada
+  bien arriba de 0,35 (objetivo > 0,6). Esto es lo primero para la guía de mañana.
+- La v24 activa (reversa corta) es la que más pierde a la derecha en todos los niveles (~20 puntos menos que v23/TRAMOS).
+  Si la pista no la confirma, v23 o TRAMOS.
+- Siguiente (en curso): modelo de luz nuevo en los simuladores (piso del blanco, ±30 % entre sensores, manchas de 20-60 cm,
+  más ruido), umbral relativo y la guía de calibración para la presentación.
+
+---
+
 ## 02/12/2026 ~14:20: GIRO POR TRAMOS en la V derecha (idea de la usuaria) — `PARAMETROS_TRAMOS`, no activa
 
 La usuaria: "puede que pida más reversa, pero lo puede hacer por tractos; no tiene que agarrar la vuelta completa. El carro
