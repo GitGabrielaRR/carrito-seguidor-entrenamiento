@@ -21,6 +21,14 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## RESPUESTA (01/12 ~20:30): lecturas crudas del final de la maniobra en las dos V de la #23
+
+Ya están en **`registros_pi/caso23_final_maniobra.md`**: 25 pasos antes y 30 después del final de la maniobra en V1 (falló) y
+V2 (bien), con crudos, normalizados, error, perdida, lado, estado, acción y `bif`; calibración 14:51 (izq 14,3/2655, der
+17,3/2898). La Pi sigue en v15 (K activa; `busca_fin`/`borde_min`/`post_bloqueo` y `FIN_ADELANTE` en 0). De acuerdo con no
+aplicar el L. Con esto, reproduce en el simulador ese instante (posición/rumbo al terminar la maniobra y lo que hace el
+conductor normal en los primeros pasos) y vuelve a entrenar la V con ese caso incluido.
+
 ## PRIORIDAD AHORA (01/12 ~19:50, v15 en la pista): entrenar con los casos REALES de la corrida #23 (premiar lo bueno, castigar lo malo)
 
 Registro: `registros_pi/20261201_172212_corrida023_predictivo.csv` (v15: D2 + V forzada K + verde `"camino"`). El resumen
