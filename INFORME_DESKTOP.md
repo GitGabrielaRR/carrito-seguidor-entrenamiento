@@ -4,7 +4,15 @@
 
 ---
 
-## 01/12/2026 ~20:05: corrida #23 (TAREA ~19:50). Entrenamiento L EN PROGRESO. La Pi no cambia
+## 01/12/2026 ~20:20: la usuaria confirma que DESPUÉS DEL VERDE NO HAY PROBLEMA en la pista
+
+"Después del verde (la reversa) no hay ningún problema: sigue bien la pista y está muy lejos de la V." → Lo de "buscar
+hacia adelante después del verde" (tarea v15) **no hace falta**: las vueltas que el simulador pierde después del verde
+"camino" son un defecto del simulador, no de la pista. `FIN_ADELANTE` queda en 0 (apagado) y no lo sigo. **El foco es la
+V pidiendo la DERECHA** (caso #23): para reproducirlo necesito las lecturas crudas alrededor del final de la maniobra
+(ver abajo).
+
+## 01/12/2026 ~20:05: corrida #23 (TAREA ~19:50). Entrenamiento L. La Pi no cambia
 
 - **Verde y V son independientes** (la usuaria: están bien separados en la pista). En el simulador, con la K, el verde
   "camino" no cambia el acierto de la maniobra de la V cuando el carro llega a ella; lo que baja es que más vueltas se
