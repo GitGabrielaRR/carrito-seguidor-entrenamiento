@@ -4,6 +4,35 @@
 
 ---
 
+## 01/12/2026 ~21:20: HALLAZGOS Y NOTAS (resumen). La interpretación y la decisión quedan para la laptop
+
+**Notas de la usuaria (dichas en el desktop):**
+1. Con la K, una bifurcación salió **exitosa** en la pista. En la #23 la V pidiendo la derecha falló una vez y salió muy bien otra.
+2. **El verde y la V están bien separados en la pista: no deberían tener relación.** Después del verde ("camino") **no hay
+   ningún problema**: sigue bien la pista. La primera reversa del verde salió perfecta.
+3. El error de la V1 de la #23: **"al tocar amarillo se fue muchísimo para atrás"**. Pidió un límite de reversa al tocar el
+   amarillo para forzarlo a casi solo avanzar hacia la dirección marcada; eligió probar la versión **"literal"**.
+4. **La maniobra K ya era suficientemente buena: no hay que reducir ni cambiar lo que ya hace** (forzar la dirección ya lo
+   hace); solo poner el límite a la reversa.
+
+**Hallazgos del desktop:**
+1. **Causa del giro a la izquierda en la V1 de la #23** (registro): al terminar la maniobra con la cinta centrada, la regla
+   `contra_de` del conductor usaba el error de 5 s antes (de antes de la V) y giraba a la izquierda. Arreglo:
+   `deriv_reset=1` en el conductor (neutro en el simulador). Detalle en la sección de las ~21:00.
+2. **En el simulador, cualquier reducción de la reversa en la V empeora mucho** (completa 89 → 30-53 % con el límite
+   literal): ahí retroceder es lo que reencuentra la cinta. **La pista dijo lo contrario** en la #23. En este punto el
+   simulador no es confiable; por eso la prueba es en la pista.
+3. El simulador tampoco reproduce el ~50/50 de la #23 llegando perdido (la K ahí acierta 89-98 %), ni el "después del
+   verde no pasa nada" (en el simulador se pierden ~1,5 % más de vueltas tras el verde "camino"). Son dos defectos conocidos
+   del simulador, no de la Pi.
+4. Más entrenamiento de la V sobre este simulador ya no rinde (L ≈ K): la K está en el techo del simulador.
+
+**Listo y sin activar** (para que la laptop decida): `bifurcacion_decidida.PARAMETROS_K_FRENO` (la K + `rev_presupuesto` 20,
+`post_avance` 20, `post_bloqueo` 6, `post_forzar` 1) y `deriv_reset=1`. Cómo activarlo, qué mirar y el plan B, en "PARA LA
+PI" (~21:10). `verificar_funciones.py`: TODO OK.
+
+---
+
 ## PARA LA PI — PRUEBA ELEGIDA POR LA USUARIA (01/12 ~21:10): "la literal" (bloqueo de reversa al tocar amarillo)
 
 La usuaria eligió probar en la pista el bloqueo de reversa literal. Está listo, **no activo** (decide/activa la laptop):
