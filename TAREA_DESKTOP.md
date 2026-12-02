@@ -21,6 +21,11 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## v20 (02/12): SOLO cambió `interfaz_carro.py`
+
+Se agregó el número de corrida grande en la barra de arriba (para que la usuaria diga "la corrida #41").
+No cambia nada de la conducción: lo activo sigue siendo la v19. Hacer `git pull` y no pisar `interfaz_carro.py`.
+
 ## ⭐ CONGELADO (01/12 ~22:30): la v19 es la versión de la prueba del 02/12 — NO cambiar lo activo
 
 La usuaria aprobó la **v19** (etiqueta git **`prueba-02dic-v19`**): "el carrito hace el circuito súper bien". Lo que fallaba

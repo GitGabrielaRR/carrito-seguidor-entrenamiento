@@ -67,3 +67,4 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v17 | 01/12 ~21:30 | desktop + laptop | Prueba elegida por la usuaria: V con límite literal de reversa (`PARAMETROS_K_FRENO`) y `deriv_reset=1` en el conductor (arregla el giro a la izquierda de la V1 de la #23). En el simulador el límite sale peor: decide la pista | `75b87b6` |
 | v18 | 01/12 ~21:45 | laptop | La usuaria pidió volver a la versión anterior: V = K (sin el límite literal) y conductor D2 sin `deriv_reset` (= v16) | v18 |
 | **v19 ⭐** | **01/12 ~22:10** | laptop | **Detector de PEGADO con la calibración: quita los frenazos falsos en rectas (corrida #32) y sigue detectando los pegues reales (#26)** | este commit |
+| v20 | 02/12 | laptop | Solo la interfaz: número de corrida grande arriba a la derecha ("Corrida #N" mientras corre; "Última: #N  Próxima: #N+1" detenido). La conducción sigue siendo la v19 | este commit |
