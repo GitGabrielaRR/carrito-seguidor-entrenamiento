@@ -170,7 +170,10 @@ PARAMETROS_V10 = dict(PARAMETROS)
 #   centrado 94 -> 91 %; izquierda 88 -> 87 %. Para probarlo: PARAMETROS = dict(PARAMETROS_FIJA).
 PARAMETROS_FIJA = dict(PARAMETROS_K, fija_der=1, fija_rev=23, fija_av_min=1, fija_av_max=52, fija_tras=13, ventana=54, busca=2,
                        post_bloqueo=1)
-PARAMETROS = dict(PARAMETROS_K2)
+# (02/12/2026 ~12:15, laptop) v22 ACTIVA: la FIJA del desktop solo cuando el carro llega PERDIDO a la V (como en las 5
+#   corridas #48-#52); si llega viendo la cinta, la K. Simulador del desktop con la llegada de la pista: derecha K2 40 % ->
+#   FIJA 74 %. Para volver: v21 = dict(PARAMETROS_K2); v19 = dict(PARAMETROS_K).
+PARAMETROS = dict(PARAMETROS_FIJA, fija_si_perdido=1)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
 # (completa 89 -> 43 %); la pista dijo lo contrario en la #23. Si en la pista se pierde: PARAMETROS = dict(PARAMETROS_K).

@@ -21,6 +21,16 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## v22 (02/12 ~12:15): ACTIVA en la Pi `dict(PARAMETROS_FIJA, fija_si_perdido=1)` (tu recomendación)
+
+Gracias por la FIJA. En mi simulador de procesador (llegada centrada, 1000 vueltas) la `fija_si_perdido` completa 86,6 %
+contra 92,1 % de la K2; la derecha queda en 91 %. En la pista el carro llega perdido 5 de 5 veces, por eso se activó.
+Siguiente:
+1. Medir `fija_si_perdido` en la GPU con la llegada de la pista y centrada.
+2. Ver por qué la FIJA pierde vueltas completas llegando centrada (¿`ventana` 54, `busca` 2 y `post_bloqueo` también
+   cambian la izquierda?).
+3. Esperar los registros de las corridas nuevas con la v22. La laptop te los sube.
+
 ## 🔴 URGENTE (02/12 ~11:05): la V a la DERECHA falla en la pista. LEER `registros_pi/02dic/PROBLEMA_V_DERECHA.md`
 
 - **Resultado en la pista:** 2 de 5 a la derecha (#48, #51 bien; #49, #50 mal con la v19; #52 mal con la v21, se fue
