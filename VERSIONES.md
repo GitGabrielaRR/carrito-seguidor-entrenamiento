@@ -15,10 +15,11 @@
 
 | Versión | Etiqueta git | Aprobada | Qué tiene | md5 de los archivos en la Pi |
 | --- | --- | --- | --- | --- |
+| **v26** ⭐ | `funciona-02dic-v26` | 02/12 tarde: "mejor, guarda ahora este código" | la v24 + velocidad 2 dura 3 s (v25) + la reversa de 3 s termina con la cinta centrada (v26). **Copia EXACTA de los archivos de la Pi en `versiones/funciona-02dic-v26/`** (ver su LEEME.md) | `retroceso_camino.py` 303c83e3…, `pi_conducir.py` bb84acd0…, `config_colores.py` 21b80102…, `bifurcacion_decidida.py` ba40c903… |
 | **v24** | `funciona-02dic-v24` | 02/12 tarde: "lo hizo muy bien" | la v19 + V a la derecha con **reversa corta** (`PARAMETROS_REVERSA_CORTA`: ~13 cm atrás con la nariz a la derecha, adelante hasta tocar la línea, tope 18 pasos, umbral 0,25) + número de corrida en la interfaz | `bifurcacion_decidida.py` ba40c903…, `interfaz_carro.py` 49c0b754…, el resto = v19 |
 | **v19** | `prueba-02dic-v19` | 01/12 noche: "el circuito súper bien" | conductor D2, V forzada K, verde 3 s seguidos, PEGADO con calibración | `bifurcacion_decidida.py` edef73c2…, `pi_conducir.py` a633557c… |
 
-Cualquier cambio nuevo se hace SOBRE la última que funciona (hoy la v24) y si en la pista sale peor se vuelve a ella.
+Cualquier cambio nuevo se hace SOBRE la última que funciona (hoy la **v26**) y si en la pista sale peor se vuelve a ella.
 
 ## ⭐ VERSIÓN PARA LA PRUEBA DEL 02/12 (primera hora): **v19** — etiqueta git `prueba-02dic-v19`
 
@@ -83,4 +84,4 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v23 | 02/12 ~13:45 | desktop + laptop | v22 + `umbral` 0,25 en la V (con la luz/calibración de hoy la cinta se lee 0,31-0,36 y la V no la veía). Lista sin activar: `PARAMETROS_SIN_REVERSA` (reversa corta ~13 cm) | este commit |
 | **v24 ✅** | 02/12 | desktop + laptop | V derecha con **reversa corta** (APROBADA en la pista, etiqueta `funciona-02dic-v24`) (`PARAMETROS_REVERSA_CORTA`: ~13 cm atrás nariz-derecha, adelante hasta tocar la línea, tope 18 pasos, umbral 0,25), a pedido de la usuaria. Simulador der 69 %. Volver: v23 `dict(PARAMETROS_V23)`, v19 `dict(PARAMETROS_K)` | este commit |
 | v25 | 02/12 | laptop | v24 + "cambiar velocidad" dura 3 s y vuelve sola a la velocidad 1 (`config_colores.CAMBIO_VELOCIDAD_SEG = 3.0`; 0 = como antes). Nada más cambia | este commit |
-| v26 | 02/12 | laptop | v25 + al terminar la reversa de 3 s (cualquier color con "retroceder"), si la cinta no está centrada, avanza hacia donde la vio (máx. 20 pasos) hasta tenerla centrada 2 pasos (`retroceso_camino.FIN_CENTRADA`). Corridas #75-#80 (reversa en el rojo): 5 de 6 terminaban torcidas y el conductor se iba para atrás. Simulador (1500 vueltas, color en cualquier lugar): completa 87,4 -> 89,3 %, termina perdida 9,1 -> 0,5 %. Volver a v25: `FIN_CENTRADA = 0` | este commit |
+| **v26 ✅** | 02/12 | laptop | (APROBADA, etiqueta `funciona-02dic-v26`) v25 + al terminar la reversa de 3 s (cualquier color con "retroceder"), si la cinta no está centrada, avanza hacia donde la vio (máx. 20 pasos) hasta tenerla centrada 2 pasos (`retroceso_camino.FIN_CENTRADA`). Corridas #75-#80 (reversa en el rojo): 5 de 6 terminaban torcidas y el conductor se iba para atrás. Simulador (1500 vueltas, color en cualquier lugar): completa 87,4 -> 89,3 %, termina perdida 9,1 -> 0,5 %. Volver a v25: `FIN_CENTRADA = 0` | este commit |

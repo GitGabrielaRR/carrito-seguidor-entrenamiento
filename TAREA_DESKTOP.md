@@ -3,6 +3,12 @@
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
 > **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
+## ✅ (02/12) LA v26 FUNCIONA EN LA PISTA ("mejor"): etiqueta `funciona-02dic-v26`; base para todo lo nuevo
+
+- **Dónde está:** copia exacta de lo que corre en la Pi en `versiones/funciona-02dic-v26/`.
+- **OJO con `bifurcacion_decidida.py`:** en la Pi está la de la v24 (sin tus agregados posteriores, que están apagados).
+- **Cómo seguir:** todo lo nuevo se compara contra la v26 y queda APAGADO hasta que la laptop lo active.
+
 ## v26 (02/12): el final de la reversa de 3 s termina con la cinta CENTRADA (`retroceso_camino.FIN_CENTRADA = 1`, `FIN_ADELANTE = 20`)
 
 - **Corridas #75-#80:** la usuaria puso "retroceder" en el ROJO, que está en un tramo en diagonal cerca de una esquina.
