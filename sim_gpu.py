@@ -50,7 +50,9 @@ BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance",
               "entrar", "entrar_der", "atras_extra", "atras_extra_der", "acercar_der", "buscar_atras_der", "reversa_der",
               "avance_der", "atras_tronco", "atras_tronco_der", "atras_tronco_dos",
               "reversa_max_cm", "ventana_ad", "busca_fin", "borde_min", "post_bloqueo",
-              "rev_presupuesto", "post_avance", "post_forzar"]
+              "rev_presupuesto", "post_avance", "post_forzar", "reversa_ver", "reversa_ver_min", "reversa_ver_extra",
+              "busca_ciclos", "busca_atras_ciclo", "busca_ciclo_recto", "fija_der", "fija_rev", "fija_av_min",
+              "fija_av_max", "fija_tras", "fija_si_perdido"]
 assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
@@ -342,6 +344,9 @@ CONFIGS = {   # verificar con la V como antes y con la V real (aviso a 26 cm o s
     "V medida + llegada inclinada ±25° y corrida ±3 cm": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None,
                                                              PARAR_AVISO=True, PAUSA_SOLO_LADO=False,
                                                              GIRO_AVISO=(-25.0, 25.0), CORRIDO_AVISO=(-0.03, 0.03)),
+    "V pista 02/12: corrido 3-7 cm a la izq, -15..40°": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None,
+                                                            PARAR_AVISO=True, PAUSA_SOLO_LADO=False,
+                                                            GIRO_AVISO=(-15.0, 40.0), CORRIDO_AVISO=(0.03, 0.07)),
     "V medida + pausa solo si las ruedas cambian de lado": dict(FRENO=0.6, ANTICIPO=(-0.09, -0.03), ANTICIPO_V=None,
                                                                PARAR_AVISO=True, PAUSA_SOLO_LADO=True, GIRO_AVISO=None, CORRIDO_AVISO=None),
 }
@@ -368,6 +373,11 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
             c.update(bif_reversa_max_cm=rng.choice([0, rng.randint(2, 25)]), bif_ventana_ad=rng.randint(0, 1),
                      bif_busca_fin=rng.randint(0, 15), bif_borde_min=rng.randint(0, 12), bif_post_bloqueo=rng.randint(0, 10),
                      bif_rev_presupuesto=rng.choice([0, rng.randint(1, 30)]), bif_post_avance=rng.randint(0, 20), bif_post_forzar=rng.randint(0, 1),
+                     bif_reversa_ver=rng.randint(0, 1), bif_reversa_ver_min=rng.randint(0, 10),
+                     bif_reversa_ver_extra=rng.randint(0, 4), bif_busca_ciclos=rng.randint(0, 4),
+                     bif_busca_atras_ciclo=rng.randint(1, 10), bif_busca_ciclo_recto=rng.randint(0, 1),
+                     bif_fija_der=rng.randint(0, 1), bif_fija_rev=rng.randint(0, 15), bif_fija_av_min=rng.randint(0, 10),
+                     bif_fija_av_max=rng.randint(5, 40), bif_fija_tras=rng.randint(0, 15), bif_fija_si_perdido=rng.randint(0, 1),
                      bif_cortar=rng.randint(0, 1), bif_avance_min=rng.randint(0, 20))
             c.update(bif_acercar_cm=0, bif_atras_extra=rng.randint(0, 8), bif_atras_extra_der=rng.randint(0, 14),
                      bif_reversa_der=rng.randint(-1, 16), bif_avance_der=rng.randint(-1, 22),

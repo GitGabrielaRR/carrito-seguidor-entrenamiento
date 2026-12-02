@@ -1,0 +1,9 @@
+normal    ACTUAL                          completa 91.1% pasos 1851 rev 37% 16+ 2.1% cm/v 622 atascos 5.80 cruces 1.4 izq 96% der 95%
+normal    CANDIDATO (como se entrenó)     completa 84.3% pasos 1894 rev 37% 16+ 2.4% cm/v 620 atascos 5.90 cruces 1.4 izq 96% der 92%
+normal    CANDIDATO con inercia 0 (como en la Pi) completa 84.3% pasos 1894 rev 37% 16+ 2.4% cm/v 620 atascos 5.90 cruces 1.4 izq 96% der 92%
+con verde ACTUAL                          completa 89.5% pasos 1944 rev 38% 16+ 3.8% cm/v 671 atascos 6.93 cruces 1.6 izq 96% der 93%
+con verde CANDIDATO (como se entrenó)     completa 81.1% pasos 1992 rev 38% 16+ 4.1% cm/v 668 atascos 7.04 cruces 1.6 izq 96% der 90%
+con verde CANDIDATO con inercia 0 (como en la Pi) completa 81.1% pasos 1992 rev 38% 16+ 4.1% cm/v 668 atascos 7.04 cruces 1.6 izq 96% der 90%
+duro      ACTUAL                          completa 90.2% pasos 1906 rev 37% 16+ 1.9% cm/v 632 atascos 6.37 cruces 4.1 izq 94% der 90%
+duro      CANDIDATO (como se entrenó)     completa 81.2% pasos 1955 rev 37% 16+ 2.2% cm/v 625 atascos 6.41 cruces 4.1 izq 94% der 87%
+duro      CANDIDATO con inercia 0 (como en la Pi) completa 81.2% pasos 1955 rev 37% 16+ 2.2% cm/v 625 atascos 6.41 cruces 4.1 izq 94% der 87%

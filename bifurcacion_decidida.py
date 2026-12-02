@@ -47,7 +47,19 @@ PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, ava
                   buscar_atras_der=2, reversa_der=-1, avance_der=-1, atras_tronco=0, atras_tronco_der=-1, atras_tronco_dos=0,
                   reversa_max_cm=0, ventana_ad=0, busca_fin=0, borde_min=0, post_bloqueo=0,
                   rev_presupuesto=0, post_avance=0, post_forzar=0,
-                  reversa_ver=0, reversa_ver_min=4, reversa_ver_extra=1, busca_ciclos=0, busca_atras_ciclo=6, busca_ciclo_recto=0)
+                  reversa_ver=0, reversa_ver_min=4, reversa_ver_extra=1, busca_ciclos=0, busca_atras_ciclo=6, busca_ciclo_recto=0,
+                  fija_der=0, fija_rev=6, fija_av_min=4, fija_av_max=30, fija_tras=6, fija_si_perdido=0)
+# fija_si_perdido = 1: la maniobra fija solo si al empezar (primer paso tras responder la rama) el carro está PERDIDO (como
+#   en las 5 corridas de la pista #48-#52); si ve la cinta, hace la maniobra normal (la K). 0 = siempre la fija.
+# fija_der (02/12/2026, desktop; IDEA DE LA USUARIA: "por la posición de la curva el carro siempre queda adentro de la V y
+#   más hacia la izquierda. Forzar reversa con el fondillo hacia la izquierda (la punta hacia la derecha), con un límite
+#   duro, y luego irse a la derecha hasta topar línea, sin correcciones; si toca la línea, seguir empujando a la derecha,
+#   nunca a la izquierda"). fija_der = 1: pidiendo la DERECHA (la izquierda no cambia) la maniobra es:
+#     1) fija_rev pasos ATRÁS con la nariz hacia la derecha (tope duro, sin mirar los sensores);
+#     2) ADELANTE al tope a la derecha hasta tocar la cinta (al menos fija_av_min pasos, como mucho fija_av_max);
+#     3) fija_tras pasos más ADELANTE a la derecha aunque ya la vea;
+#     4) sigue el borde derecho como siempre (comprometido: nunca a la izquierda). Con busca_atras 0 + busca_fin y
+#        post_bloqueo + post_forzar tampoco camina para atrás ni gira a la izquierda al terminar. 0 = como antes.
 # reversa_ver / busca_ciclos (02/12/2026, laptop, corridas #48-#51 con video: 2 V a la derecha bien y 2 mal). Por defecto
 #   0 = como antes.
 #   reversa_ver = 1: la `reversa` (nariz hacia la rama) deja de ser a ciegas: si los sensores VEN la cinta después de
@@ -150,6 +162,14 @@ M_ATRAS = C.V_REVERSA * 0.88 * C.DT
 # corrija" (el carro llega torcido de la esquina, retrocede hasta la recta y se va a la izquierda). En el simulador
 # con llegada torcida: derecha 82 -> 91 %, izquierda 93 -> 96 %. Para volver: PARAMETROS = dict(PARAMETROS_V10).
 PARAMETROS_V10 = dict(PARAMETROS)
+# (02/12/2026, DESKTOP) MANIOBRA FIJA A LA DERECHA (idea de la usuaria; buscar_v_fija.py, pruebas_v_fija/RESUMEN.md). NO
+#   activa (la v19 está congelada; decide la laptop). Solo actúa al contar el amarillo pidiendo la DERECHA (la izquierda y
+#   las curvas normales no cambian): 23 pasos atrás con la nariz a la derecha (tope duro), adelante al tope a la derecha
+#   hasta tocar la cinta, 13 pasos más empujando a la derecha, y sigue el borde derecho. Simulador recalibrado (llegada
+#   como en la pista: perdido, corrido 3-7 cm a la izquierda): derecha K 53 % -> 74 % (duro 47 -> 59 %), K2 40 %;
+#   centrado 94 -> 91 %; izquierda 88 -> 87 %. Para probarlo: PARAMETROS = dict(PARAMETROS_FIJA).
+PARAMETROS_FIJA = dict(PARAMETROS_K, fija_der=1, fija_rev=23, fija_av_min=1, fija_av_max=52, fija_tras=13, ventana=54, busca=2,
+                       post_bloqueo=1)
 PARAMETROS = dict(PARAMETROS_K2)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
@@ -177,6 +197,8 @@ class ConductorBifurcacionDecidida:
     def avisar(self, lado):
         """lado: 1 = rama izquierda, -1 = rama derecha. Empieza la maniobra."""
         self.lado = lado; self.fase = "acercar" if self.acercar_cm else "buscar_atras"; self.n = 0; self.n_fase = 0
+        if self.fija_der and lado < 0:
+            self.fase = "fija_atras"                # la maniobra fija a la derecha (idea de la usuaria)
         self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
         self.n_ad = 0; self.n_borde = 0; self.n_post = 0; self.n_rev_v = 0; self.n_post_av = 0
         self.n_ver = -1; self.busca_en_atras = False
@@ -256,6 +278,23 @@ class ConductorBifurcacionDecidida:
             self.ultimo = 1 if ve_l else -1
         afuera, adentro = (perc.l, perc.r) if lado > 0 else (perc.r, perc.l)
 
+        if self.fase == "fija_atras" and self.n_fase == 1 and self.fija_si_perdido and not perc.is_lost:
+            self.fase = "acercar" if self.acercar_cm else "buscar_atras"   # ve la cinta: la maniobra normal
+        if self.fase == "fija_atras":               # fija 1) atrás con la nariz hacia la rama, tope duro
+            if self.n_fase > self.fija_rev:
+                self._cambiar("fija_av")
+            else:
+                return ATRAS[-lado]
+        if self.fase == "fija_av":                  # fija 2) al tope hacia la rama hasta tocar la cinta
+            if (not perc.is_lost and self.n_fase > self.fija_av_min) or self.n_fase > self.fija_av_max:
+                self._cambiar("fija_empuje")
+            else:
+                return ADELANTE[lado]
+        if self.fase == "fija_empuje":              # fija 3) seguir empujando hacia la rama aunque la vea
+            if self.n_fase > self.fija_tras:
+                self._cambiar("borde")
+            else:
+                return ADELANTE[lado]
         if self.fase == "acercar":                  # v3) el conductor normal hasta llegar a la V
             if self.recorrido >= (self.acercar_der if (lado < 0 and self.acercar_der) else self.acercar_cm) / 100:
                 self._cambiar("entrar"); self.n = 0; self.n_ad = 0

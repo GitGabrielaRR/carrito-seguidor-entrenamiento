@@ -4,6 +4,59 @@
 
 ---
 
+## 02/12/2026 ~12:00: la V a la DERECHA (TAREA v21) — evidencia nueva, simulador que SÍ falla, y la maniobra fija de la usuaria
+
+**La Pi no cambia** (v19/v21 congeladas): todo lo nuevo son variantes con nombre, apagadas. `verificar_funciones.py`: TODO OK.
+
+### 1. Evidencia nueva de la usuaria (`registros_pi/02dic/evidencia_usuaria/`) y lo que interpreto
+
+- `video_11-29-33.mp4` (+ `cuadros_video_11-29-33.jpg`, corrida **#54**): el carro sale de la esquina de 45°, se detiene en
+  el amarillo, se pide la **DERECHA**… y en los cuadros siguientes el carro está **otra vez ANTES del amarillo, junto a la
+  esquina**: retrocedió ~30-40 cm pasando el amarillo. Es el "se fue muchísimo para atrás" de la usuaria.
+- `video_11-33-42.mp4` (+ cuadros): el carro varios segundos casi quieto en esa esquina antes del amarillo, ida y vuelta
+  sobre la cinta: ya volvió hasta la esquina y no regresa a la V.
+- `foto_V_amarillo_1/2.png`: al contar el amarillo el carro está bien alineado sobre el tronco, con la barra de sensores
+  en la división. **La llegada no es mala; el problema empieza después.**
+
+**Interpretación:** la falla no es "elegir mal en la división" sino que **el carro camina para atrás hasta la esquina y
+pierde la V**. Coincide con #49/#50 (cuando la maniobra termina perdida, el D2 hace "1 adelante + 15 atrás" en bucle y pasa
+el amarillo). Por eso la idea de la usuaria va directo al problema: **al tocar el amarillo, reversa con tope DURO (también
+para el conductor después de la maniobra) y empujar SIEMPRE hacia la derecha**. Pedido a la laptop: el registro de la
+#54 para confirmar qué fase hizo la reversa larga (la maniobra o el D2 después).
+
+### 2. El simulador ya reproduce la falla de la pista
+
+Con la llegada **perdida y corrida 3-7 cm a la IZQUIERDA** (-15..40°) —"el carro queda adentro de la V y más hacia la
+izquierda" (usuaria)— la K da derecha **53 %** (duro 47 %) y la izquierda bien (88 %); la **K2 (v21) da 40 %**: peor que la K,
+como en la pista (#52). Centrado, la K da 94 %. Nueva configuración en `sim_gpu.py --verificar` ("V pista 02/12").
+
+### 3. La maniobra FIJA a la derecha (idea de la usuaria) — `PARAMETROS_FIJA`, NO activa
+
+Nuevo en la maniobra (Python + GPU, por defecto 0 = como antes; solo al contar el amarillo pidiendo la DERECHA; la izquierda y
+las curvas normales no cambian): `fija_der`, `fija_rev` (atrás con la nariz a la derecha, tope duro, sin mirar sensores),
+`fija_av_min/max` (adelante al tope a la derecha hasta tocar la cinta), `fija_tras` (seguir empujando a la derecha aunque la
+vea), `fija_si_perdido` (usar la fija solo si al empezar está perdido, como en las 5 corridas; si ve la cinta, la K). También
+porté a la GPU `reversa_ver` y `busca_ciclos` (v21, laptop). `--verificar`: idénticas GPU = procesador.
+
+`buscar_v_fija.py` (3000 combinaciones; `pruebas_v_fija/RESUMEN.md`). Mejor = `PARAMETROS_FIJA` (23 atrás nariz-derecha,
+adelante-derecha hasta tocar la cinta, 13 más empujando, sigue el borde):
+
+| GPU, 20.000 vueltas | Llegada como la pista: completa / izq / **der** | Pista duro: der | Centrado: completa / izq / der |
+| --- | --- | --- | --- |
+| K (v19) | 83,1 / 87,9 / **53,0 %** | 46,9 % | 90,9 / 96,4 / 94,1 % |
+| K2 (v21, activa) | 83,2 / 87,9 / **39,6 %** | 34,8 % | 91,4 / 96,4 / 92,7 % |
+| **FIJA** | 84,3 / 86,7 / **73,7 %** | **59,4 %** | **83,2** / 96,3 / 90,7 % ❌ |
+
+Procesador (`validar_candidato.py`, llegada medida SIN torcer; `pruebas_v_fija/validar_candidato.txt`): completa 91,1 →
+84,3 % ❌, der 95 → 92 %, izq igual. **Compromiso:** la fija sube mucho la derecha cuando el carro llega como en la pista,
+pero llegando centrado (y viendo la cinta) pierde ~7 % de vueltas. Para eso está **`fija_si_perdido = 1`** (la fija solo si
+llega perdido, como en las 5 corridas): agregado y verificado en `--verificar`, **sin medir todavía** (la usuaria pidió no
+alargar la verificación). Recomendación para la pista: `PARAMETROS = dict(PARAMETROS_FIJA, fija_si_perdido=1)`, y si se sigue
+yendo para atrás tras la maniobra, sumar el tope literal (`rev_presupuesto` 20, `post_avance` 20, `post_forzar` 1).
+Decide la laptop.
+
+---
+
 ## 01/12/2026 ~21:20: HALLAZGOS Y NOTAS (resumen). La interpretación y la decisión quedan para la laptop
 
 **Notas de la usuaria (dichas en el desktop):**

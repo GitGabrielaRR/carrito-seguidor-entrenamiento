@@ -331,7 +331,8 @@ __device__ int pred_call(Pred* c, const Perc* pc) {
 }
 
 // ------------------------------------------------------------------ bifurcacion_decidida.ConductorBifurcacionDecidida
-enum { F_NADA = 0, F_BUSCAR_ATRAS, F_REVERSA, F_ATRAS_RECTO, F_AVANCE, F_BORDE, F_ACERCAR, F_ENTRAR, F_VOLVER, F_ATRAS_TRONCO };
+enum { F_NADA = 0, F_BUSCAR_ATRAS, F_REVERSA, F_ATRAS_RECTO, F_AVANCE, F_BORDE, F_ACERCAR, F_ENTRAR, F_VOLVER, F_ATRAS_TRONCO,
+       F_FIJA_ATRAS, F_FIJA_AV, F_FIJA_EMPUJE };
 
 // parámetros de la maniobra (bifurcacion_decidida.PARAMETROS), uno por candidato; orden = sim_gpu.BIF_PARAMS
 enum { B_BUSCAR_ATRAS, B_REVERSA, B_GIRO_REVERSA, B_AVANCE_MIN, B_AVANCE, B_CORTAR, B_VENTANA, B_BUSCA, B_BUSCA_ATRAS,
@@ -339,7 +340,9 @@ enum { B_BUSCAR_ATRAS, B_REVERSA, B_GIRO_REVERSA, B_AVANCE_MIN, B_AVANCE, B_CORT
        B_ENTRAR_DER, B_ATRAS_EXTRA, B_ATRAS_EXTRA_DER, B_ACERCAR_DER, B_BUSCAR_ATRAS_DER, B_REVERSA_DER,
        B_AVANCE_DER, B_ATRAS_TRONCO, B_ATRAS_TRONCO_DER, B_ATRAS_TRONCO_DOS,
        B_REVERSA_MAX_CM, B_VENTANA_AD, B_BUSCA_FIN, B_BORDE_MIN, B_POST_BLOQUEO,
-       B_REV_PRESUPUESTO, B_POST_AVANCE, B_POST_FORZAR, NBP };
+       B_REV_PRESUPUESTO, B_POST_AVANCE, B_POST_FORZAR,
+       B_REVERSA_VER, B_REVERSA_VER_MIN, B_REVERSA_VER_EXTRA, B_BUSCA_CICLOS, B_BUSCA_ATRAS_CICLO, B_BUSCA_CICLO_RECTO,
+       B_FIJA_DER, B_FIJA_REV, B_FIJA_AV_MIN, B_FIJA_AV_MAX, B_FIJA_TRAS, B_FIJA_SI_PERDIDO, NBP };
 
 #define CAMINO_MAX 384
 #define PLAN_MAX 768
@@ -356,6 +359,7 @@ struct Bif {
     int n_ad;                         // pasos ADELANTE desde el aviso (ventana_ad)
     int n_borde, n_post;              // pasos siguiendo el borde con la cinta vista; pasos de post_bloqueo que quedan
     int n_rev_v, n_post_av;           // rev_presupuesto: pasos atrás desde el aviso; pasos de post_avance que quedan
+    int n_ver, busca_en_atras;        // (v21, laptop) reversa_ver; busca_ciclos
     signed char camino[CAMINO_MAX];
     signed char plan[PLAN_MAX];
 };
@@ -402,6 +406,20 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
     double afuera = lado > 0 ? pc->l : pc->r;
     double adentro = lado > 0 ? pc->r : pc->l;
 
+    if (b->fase == F_FIJA_ATRAS && b->n_fase == 1 && b->p[B_FIJA_SI_PERDIDO] != 0 && !pc->is_lost)
+        b->fase = b->p[B_ACERCAR_CM] != 0 ? F_ACERCAR : F_BUSCAR_ATRAS;   // ve la cinta: la maniobra normal
+    if (b->fase == F_FIJA_ATRAS) {             // fija 1) atrás con la nariz hacia la rama, tope duro
+        if (b->n_fase > b->p[B_FIJA_REV]) bif_cambiar(b, F_FIJA_AV);
+        else return ATR(-lado);
+    }
+    if (b->fase == F_FIJA_AV) {                // fija 2) al tope hacia la rama hasta tocar la cinta
+        if ((!pc->is_lost && b->n_fase > b->p[B_FIJA_AV_MIN]) || b->n_fase > b->p[B_FIJA_AV_MAX]) bif_cambiar(b, F_FIJA_EMPUJE);
+        else return ADEL(lado);
+    }
+    if (b->fase == F_FIJA_EMPUJE) {            // fija 3) seguir empujando hacia la rama aunque la vea
+        if (b->n_fase > b->p[B_FIJA_TRAS]) bif_cambiar(b, F_BORDE);
+        else return ADEL(lado);
+    }
     if (b->fase == F_ACERCAR) {                 // v3) el conductor normal hasta llegar a la V
         double meta = (lado < 0 && b->p[B_ACERCAR_DER] != 0) ? b->p[B_ACERCAR_DER] : b->p[B_ACERCAR_CM];
         if (b->recorrido >= meta / 100) { bif_cambiar(b, F_ENTRAR); b->n = 0; b->n_ad = 0; }
@@ -432,7 +450,10 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
         else return ATR(0);
     }
     if (b->fase == F_REVERSA) {
-        if (b->n_fase > bif_lado(b, B_REVERSA, B_REVERSA_DER)) bif_cambiar(b, F_ATRAS_RECTO);
+        if (b->p[B_REVERSA_VER] != 0 && b->n_ver < 0 && !pc->is_lost && b->n_fase > b->p[B_REVERSA_VER_MIN])
+            b->n_ver = 0;                             // reversa_ver: ya la ve; solo unos pasos más
+        if (b->n_ver >= 0) b->n_ver += 1;
+        if (b->n_fase > bif_lado(b, B_REVERSA, B_REVERSA_DER) || b->n_ver > b->p[B_REVERSA_VER_EXTRA]) bif_cambiar(b, F_ATRAS_RECTO);
         else return ATR(b->p[B_GIRO_REVERSA] != 0 ? -lado : 0);
     }
     if (b->fase == F_ATRAS_RECTO) {
@@ -464,15 +485,28 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
         if (pc->is_lost) {
             b->perdido += 1;
             int hacia = b->p[B_COMPROMETIDO] != 0 ? lado : (b->p[B_MEMORIA] != 0 ? b->ultimo : lado);
+            if (b->p[B_BUSCA_CICLOS] != 0) {           // (v21) ciclos cortos adelante/atrás girando hacia la rama
+                int ciclo = (int)(b->p[B_BUSCA] + b->p[B_BUSCA_ATRAS_CICLO]);
+                int k = b->perdido - 1;
+                b->busca_en_atras = 0;
+                if (k < ciclo * b->p[B_BUSCA_CICLOS]) {
+                    if ((ciclo > 0 ? k % ciclo : 0) < b->p[B_BUSCA] || tope) return ADEL(hacia);
+                    b->busca_en_atras = 1;
+                    return ATR(b->p[B_BUSCA_CICLO_RECTO] != 0 ? 0 : -hacia);
+                }
+                if (k < ciclo * b->p[B_BUSCA_CICLOS] + b->p[B_BUSCA_FIN]) return ADEL(hacia);
+                bif_terminar(b, c);
+                return pred_call(c, pc);
+            }
             if (b->perdido <= b->p[B_BUSCA]) return ADEL(hacia);
             if (b->perdido <= b->p[B_BUSCA] + b->p[B_BUSCA_ATRAS]) return tope ? ADEL(hacia) : ATR(-hacia);
             if (b->perdido <= b->p[B_BUSCA] + b->p[B_BUSCA_ATRAS] + b->p[B_BUSCA_FIN]) return ADEL(hacia);
             bif_terminar(b, c);
             return pred_call(c, pc);
         }
-        if (b->perdido > b->p[B_BUSCA])            // la reencontró retrocediendo: ganar ángulo antes de avanzar
+        if (b->p[B_BUSCA_CICLOS] != 0 ? b->busca_en_atras : b->perdido > b->p[B_BUSCA])   // la reencontró retrocediendo
             b->n_extra = (int)(b->p[B_ATRAS_EXTRA] + (lado < 0 ? b->p[B_ATRAS_EXTRA_DER] : 0.0));
-        b->perdido = 0;
+        b->perdido = 0; b->busca_en_atras = 0;
         b->n_borde += 1;                              // un paso más siguiendo el borde con la cinta vista
         int giro;
         if (afuera >= b->p[B_UMBRAL]) giro = lado;
@@ -524,7 +558,8 @@ __device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
 __device__ void bif_avisar(Bif* b, int lado) {
     b->lado = lado; b->fase = b->p[B_ACERCAR_CM] != 0 ? F_ACERCAR : F_BUSCAR_ATRAS; b->n = 0; b->n_fase = 0;
     b->ultimo = lado; b->perdido = 0; b->n_camino = 0; b->n_plan = 0; b->i_plan = 0; b->recorrido = 0.0; b->n_extra = 0; b->n_ad = 0;
-    b->n_borde = 0; b->n_post = 0; b->n_rev_v = 0; b->n_post_av = 0;
+    b->n_borde = 0; b->n_post = 0; b->n_rev_v = 0; b->n_post_av = 0; b->n_ver = -1; b->busca_en_atras = 0;
+    if (b->p[B_FIJA_DER] != 0 && lado < 0) b->fase = F_FIJA_ATRAS;   // la maniobra fija a la derecha
 }
 
 // ------------------------------------------------------------------ verde: pi_conducir.RetrocesoVerde
@@ -718,6 +753,7 @@ extern "C" __global__ void correr_vueltas(
     Bif bif; bif.p = bparams + cand * NBP; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0;
     bif.perdido = 0; bif.recorrido = 0.0; bif.n_camino = 0; bif.n_plan = 0; bif.i_plan = 0; bif.desborde = 0;
     bif.n_extra = 0; bif.n_tronco = 0; bif.n_ad = 0; bif.n_borde = 0; bif.n_post = 0; bif.n_rev_v = 0; bif.n_post_av = 0;
+    bif.n_ver = -1; bif.busca_en_atras = 0;
 
     int bif_avisada[MAXB], bif_tomada[MAXB], lleg_e[MAXB], lleg_r[MAXB], lleg_p[MAXB], lleg_a[MAXB], k_av = 0;
     for (int k = 0; k < MAXB; k++) {
