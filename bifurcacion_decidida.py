@@ -137,7 +137,8 @@ PARAMETROS = dict(PARAMETROS_K)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
 # (completa 89 -> 43 %); la pista dijo lo contrario en la #23. Si en la pista se pierde: PARAMETROS = dict(PARAMETROS_K).
-PARAMETROS = dict(PARAMETROS_K_FRENO)
+# (01/12/2026 ~21:45) la usuaria pidió volver a la versión anterior (v16): la K sin el límite literal.
+# PARAMETROS = dict(PARAMETROS_K_FRENO)
 
 class ConductorBifurcacionDecidida:
     def __init__(self, base, **cambios):
