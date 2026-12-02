@@ -105,7 +105,7 @@ enum {
     P_MIN_GIRAR, P_RAZON_CIEGO, P_SALIR_GIRAR, P_PREP, P_PREP_MAX, P_ESCALAR, P_REV_FUERTE, P_GIRAR_FUERTE,
     P_LADO_VISTO, P_ATRAS_RECTO, P_OTRO_E, P_LADO_E, P_GIRAR_VISTO, P_LADO_CRUCE, P_PULSO_E, P_PULSO_N,
     P_CONTRA_DE, P_INERCIA, P_INERCIA_AD, P_VER_MIN, P_PICO_MIN, P_ESCALAR_CRECE, P_LADO_ULTIMO,
-    P_CICLO_SEGUIR, NPAR
+    P_CICLO_SEGUIR, P_DERIV_RESET, NPAR
 };
 
 struct Pred {
@@ -317,6 +317,7 @@ __device__ int pred_call(Pred* c, const Perc* pc) {
         pred_cambiar(c, SEGUIR); c->n_tope = 0; c->n_ciego = 0;
         c->lado = c->lado_forzado == 0 ? pc->side : c->lado_forzado;
         c->t_centrado = c->t; c->e_hist_n = 0; c->dudoso = 0;
+        if (c->p[P_DERIV_RESET] != 0) c->e_prev = pc->e;   // deriv_reset: no comparar contra el error de antes
     }
     if (!pc->is_lost) c->e_ult_visible = pc->e;
     c->lado_forzado = 0;
@@ -337,7 +338,8 @@ enum { B_BUSCAR_ATRAS, B_REVERSA, B_GIRO_REVERSA, B_AVANCE_MIN, B_AVANCE, B_CORT
        B_MEMORIA, B_UMBRAL, B_COMPROMETIDO, B_ATRAS_RECTO, B_ACERCAR_CM, B_VOLVER, B_VOLVER_EXTRA, B_ENTRAR,
        B_ENTRAR_DER, B_ATRAS_EXTRA, B_ATRAS_EXTRA_DER, B_ACERCAR_DER, B_BUSCAR_ATRAS_DER, B_REVERSA_DER,
        B_AVANCE_DER, B_ATRAS_TRONCO, B_ATRAS_TRONCO_DER, B_ATRAS_TRONCO_DOS,
-       B_REVERSA_MAX_CM, B_VENTANA_AD, B_BUSCA_FIN, B_BORDE_MIN, B_POST_BLOQUEO, NBP };
+       B_REVERSA_MAX_CM, B_VENTANA_AD, B_BUSCA_FIN, B_BORDE_MIN, B_POST_BLOQUEO,
+       B_REV_PRESUPUESTO, B_POST_AVANCE, B_POST_FORZAR, NBP };
 
 #define CAMINO_MAX 384
 #define PLAN_MAX 768
@@ -353,6 +355,7 @@ struct Bif {
     int n_tronco;                     // atras_tronco: pasos atrás rectos para volver a la división
     int n_ad;                         // pasos ADELANTE desde el aviso (ventana_ad)
     int n_borde, n_post;              // pasos siguiendo el borde con la cinta vista; pasos de post_bloqueo que quedan
+    int n_rev_v, n_post_av;           // rev_presupuesto: pasos atrás desde el aviso; pasos de post_avance que quedan
     signed char camino[CAMINO_MAX];
     signed char plan[PLAN_MAX];
 };
@@ -367,6 +370,7 @@ __device__ __forceinline__ double bif_lado(const Bif* b, int k, int k_der) {
 __device__ void bif_terminar(Bif* b, Pred* c) {
     b->fase = F_NADA;
     b->n_post = (int)b->p[B_POST_BLOQUEO];
+    b->n_post_av = (int)b->p[B_POST_AVANCE];
     pred_forzar_lado(c, b->p[B_COMPROMETIDO] != 0 ? b->lado : b->ultimo);
 }
 
@@ -483,15 +487,29 @@ __device__ int bif_decidir(Bif* b, Pred* c, const Perc* pc) {
 __device__ int bif_bloquear(Bif* b, int a) {           // post_bloqueo
     if (b->n_post > 0) {
         b->n_post -= 1;
-        if (ACC_D(a) > 0 && ACC_G(a) == -b->lado) return ADEL(0);
+        if (ACC_D(a) > 0 && (ACC_G(a) == -b->lado || (b->p[B_POST_FORZAR] != 0 && ACC_G(a) == 0)))
+            return ADEL(b->p[B_POST_FORZAR] != 0 ? b->lado : 0);
+    }
+    return a;
+}
+
+__device__ int bif_presupuesto(Bif* b, int a) {        // rev_presupuesto
+    if (b->p[B_REV_PRESUPUESTO] != 0 && (b->fase != F_NADA || b->n_post_av > 0) && ACC_D(a) < 0) {
+        if (b->n_rev_v >= b->p[B_REV_PRESUPUESTO]) return ADEL(b->lado);
+        b->n_rev_v += 1;
     }
     return a;
 }
 
 __device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
-    if (b->fase == F_NADA) return bif_bloquear(b, pred_call(c, pc));
+    if (b->fase == F_NADA) {
+        int a0 = bif_bloquear(b, pred_call(c, pc));
+        if (b->n_post_av > 0) { a0 = bif_presupuesto(b, a0); b->n_post_av -= 1; }
+        return a0;
+    }
     int a = bif_decidir(b, c, pc);
     if (b->fase == F_NADA) a = bif_bloquear(b, a);
+    a = bif_presupuesto(b, a);
     int d = ACC_D(a);
     b->recorrido += d > 0 ? M_ADELANTE : (d < 0 ? -M_ATRAS : 0.0);
     b->n_ad += d > 0;
@@ -506,7 +524,7 @@ __device__ int bif_call(Bif* b, Pred* c, const Perc* pc) {
 __device__ void bif_avisar(Bif* b, int lado) {
     b->lado = lado; b->fase = b->p[B_ACERCAR_CM] != 0 ? F_ACERCAR : F_BUSCAR_ATRAS; b->n = 0; b->n_fase = 0;
     b->ultimo = lado; b->perdido = 0; b->n_camino = 0; b->n_plan = 0; b->i_plan = 0; b->recorrido = 0.0; b->n_extra = 0; b->n_ad = 0;
-    b->n_borde = 0; b->n_post = 0;
+    b->n_borde = 0; b->n_post = 0; b->n_rev_v = 0; b->n_post_av = 0;
 }
 
 // ------------------------------------------------------------------ verde: pi_conducir.RetrocesoVerde
@@ -699,7 +717,7 @@ extern "C" __global__ void correr_vueltas(
     Pred pol; pol.p = params + cand * NPAR; pred_reiniciar(&pol);
     Bif bif; bif.p = bparams + cand * NBP; bif.lado = 0; bif.fase = F_NADA; bif.n = 0; bif.n_fase = 0; bif.ultimo = 0;
     bif.perdido = 0; bif.recorrido = 0.0; bif.n_camino = 0; bif.n_plan = 0; bif.i_plan = 0; bif.desborde = 0;
-    bif.n_extra = 0; bif.n_tronco = 0; bif.n_ad = 0; bif.n_borde = 0; bif.n_post = 0;
+    bif.n_extra = 0; bif.n_tronco = 0; bif.n_ad = 0; bif.n_borde = 0; bif.n_post = 0; bif.n_rev_v = 0; bif.n_post_av = 0;
 
     int bif_avisada[MAXB], bif_tomada[MAXB], lleg_e[MAXB], lleg_r[MAXB], lleg_p[MAXB], lleg_a[MAXB], k_av = 0;
     for (int k = 0; k < MAXB; k++) {

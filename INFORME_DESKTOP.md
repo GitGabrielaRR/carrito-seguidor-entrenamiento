@@ -4,6 +4,50 @@
 
 ---
 
+## 01/12/2026 ~21:00: la V1 de la #23 (falló pidiendo la derecha): causa encontrada en el registro + bloqueo de reversa
+
+### 1. Por qué giró a la IZQUIERDA al terminar la maniobra (registro de la #23)
+
+Al terminar la maniobra la cinta quedó **centrada bajo los dos sensores** (0,685 / 0,710, e = −0,026) y el conductor eligió
+`adelante-izq`. Causa: al retomar el control, el conductor compara contra su último error de **antes** de la V (−0,269 a
+los 145,3 s, 5 s antes). La "variación" e − e_anterior = +0,24 > `contra_de` (0,146), con e < 0 y |e| < `u_e` → la regla
+`contra_de` gira hacia el lado de la variación: **izquierda**. Perdió la cinta y terminó por la izquierda. En la V2 (bien)
+la cinta quedó solo bajo el sensor derecho (e = −0,71) y la regla no aplicó.
+
+**Arreglo: `ConductorPredictivo(deriv_reset=1)`** (nuevo; por defecto 0 = como antes): cuando otro (la V o el verde) manejó
+los últimos pasos, al retomar se toma el error actual como el anterior (variación 0). Solo cambia el primer paso tras otra
+maniobra. Simulador (GPU, 20.000 vueltas): neutro (completa, izq, der iguales ±0,1). **Recomendación: activarlo**
+(`VARIANTES["predictivo"]` con `deriv_reset=1`); arregla un fallo visto en la pista sin costo en el simulador.
+
+### 2. Pedido de la usuaria: "límite de reversa al tocar amarillo; forzarlo a casi solo avanzar y forzar la dirección"
+
+Nuevo en la maniobra (Python + GPU, por defecto 0 = la K sigue igual): **`rev_presupuesto`** (pasos de reversa máximos en
+total desde el amarillo; gastados, toda reversa —de la maniobra o del conductor— se cambia por avanzar hacia la rama
+pedida), **`post_avance`** (pasos tras la maniobra en que el límite sigue), **`post_forzar`** (en los pasos de
+`post_bloqueo`, ir recto también se cambia por girar hacia la rama pedida: "luego de hacer reversa sigue forzando
+derecha"). En la V1 de la #23 la maniobra retrocedió ~34 pasos (~33 cm): el tope de la K (20 cm) es NETO y entre medio avanzó.
+
+**En el simulador, reducir la reversa en la V empeora todo** (GPU, 20.000 vueltas, llegada torcida −10..25° y ±5 cm;
+`probar_freno_reversa.py` y `pruebas_freno_reversa/RESUMEN.md`):
+
+| | Completa | Izq | Der | Pasos atrás dentro de la V |
+| --- | --- | --- | --- | --- |
+| K activa | 89,1 % | 94,1 % | 86,0 % | 26,4 |
+| K + `deriv_reset` | 89,1 % | 94,1 % | 86,1 % | 26,4 |
+| `busca_atras` 18 → 10 (solo la búsqueda final) | 88,1 % | 92,6 % | 83,0 % | 21,3 |
+| `busca_atras` 18 → 0 | 86,8 % | 89,9 % | 72,9 % | 13,3 |
+| búsqueda final ADELANTE (`busca_fin` 10-20) | 46-80 % | 89-91 % | 76-80 % | 13-21 |
+| límite total de reversa 10 / 20 / 25 pasos | 30 / 44 / 53 % | 92 / 87 / 82 % | 42 / 75 / 77 % | 10 / 19 / 23 |
+
+**El simulador contradice a la pista en este punto:** en el simulador, retroceder para reencontrar la cinta casi siempre
+funciona; en la pista esa reversa devolvió al carro al tronco y falló. Mientras el simulador no reproduzca eso, no se puede
+optimizar la reversa contra él. Por eso **no activo el límite**; queda listo para PROBAR EN LA PISTA si la usuaria quiere:
+la opción más suave es `bif_busca_atras` 10 (en el simulador −3 puntos en la derecha), la del pedido literal es
+`rev_presupuesto` ~20 + `post_avance` 20 + `post_bloqueo` 6 + `post_forzar` 1 (en el simulador mucho peor). Decide la laptop
+con la usuaria. `--verificar`, `sim_gpu_verde.py` OK; `verificar_funciones.py` TODO OK.
+
+---
+
 ## 01/12/2026 ~20:20: la usuaria confirma que DESPUÉS DEL VERDE NO HAY PROBLEMA en la pista
 
 "Después del verde (la reversa) no hay ningún problema: sigue bien la pista y está muy lejos de la V." → Lo de "buscar

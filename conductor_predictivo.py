@@ -111,7 +111,7 @@ class ConductorPredictivo:
                  razon_ciego=1.0, salir_girar=0, prep=0, prep_max=99, escalar=0, rev_fuerte=0,
                  girar_fuerte=0, lado_visto=0, atras_recto=0, otro_e=0.0, lado_e=None, girar_visto=0, lado_cruce=0.0,
                  pulso_e=0.0, pulso_n=2, contra_de=0.0, inercia=0, inercia_ad=0, ver_min=0.0, pico_min=0.0, escalar_crece=0, lado_ultimo=0.0,
-                 ciclo_seguir=3, deshacer=0,
+                 ciclo_seguir=3, deshacer=0, deriv_reset=0,
                  nombre="predictivo"):
         self.u_e, self.kd, self.umbral = u_e, kd, umbral
         self.pasos_agudo, self.pasos_tope, self.busqueda = pasos_agudo, pasos_tope, busqueda
@@ -178,6 +178,12 @@ class ConductorPredictivo:
         # reversa REPITE AL REVÉS los pasos dados desde la última lectura con cinta (mismo giro, sentido contrario;
         # cada paso adelante se deshace con razon_ciego pasos atrás) y después sigue con la reversa normal.
         self.deshacer = deshacer
+        # deriv_reset = 1 (01/12/2026 ~20:30, desktop; corrida #23, V1 pidiendo la derecha: FALLÓ): cuando otro (la maniobra
+        # de la V o el verde) manejó los últimos pasos, al retomar el control el conductor comparaba contra el error de ANTES
+        # de la maniobra (5 s atrás). Con la cinta centrada (e = -0,03) y el error viejo -0,27, la "variación" 0,24 disparaba
+        # `contra_de` y giraba a la IZQUIERDA (adelante-izq), perdía la cinta y se iba por la otra rama. Con 1, al retomar
+        # se toma el error actual como el anterior (variación 0). 0 = como antes. Solo cambia el primer paso tras otro.
+        self.deriv_reset = deriv_reset
         self.nombre = nombre
         self.reiniciar()
 
@@ -302,6 +308,8 @@ class ConductorPredictivo:
             self._cambiar(SEGUIR); self.n_tope = 0; self.n_ciego = 0
             self.lado = perc.side if self.lado_forzado is None else self.lado_forzado
             self.t_centrado = self.t; self.e_hist.clear(); self.dudoso = False
+            if self.deriv_reset:
+                self.e_prev = perc.e                # no comparar contra el error de antes de la maniobra
         if not perc.is_lost:
             self.e_ult_visible = perc.e
         self.lado_forzado = None

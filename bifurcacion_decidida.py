@@ -45,7 +45,15 @@ PARAMETROS = dict(buscar_atras=34, reversa=14, giro_reversa=1, avance_min=0, ava
                   busca=3, busca_atras=17, memoria=0, umbral=0.378, comprometido=1, atras_recto=0,
                   acercar_cm=0, volver=0, volver_extra=6, entrar=0, entrar_der=0, atras_extra=0, atras_extra_der=2, acercar_der=0,
                   buscar_atras_der=2, reversa_der=-1, avance_der=-1, atras_tronco=0, atras_tronco_der=-1, atras_tronco_dos=0,
-                  reversa_max_cm=0, ventana_ad=0, busca_fin=0, borde_min=0, post_bloqueo=0)
+                  reversa_max_cm=0, ventana_ad=0, busca_fin=0, borde_min=0, post_bloqueo=0,
+                  rev_presupuesto=0, post_avance=0, post_forzar=0)
+# post_forzar = 1 (pedido de la usuaria: "luego de hacer reversa sigue forzando derecha"): en los pasos de post_bloqueo,
+#   avanzar recto también se cambia por avanzar girando hacia la rama pedida (no solo bloquear la otra). 0 = como antes.
+# rev_presupuesto / post_avance (01/12/2026 ~20:40, desktop; pedido de la usuaria tras la corrida #23: "al tocar amarillo se
+#   hizo muchísimo para atrás; hay que poner un límite de reversa al tocar amarillo para forzarlo a casi solo avanzar y
+#   forzar la dirección marcada"). rev_presupuesto > 0: máximo de pasos de REVERSA en total desde el aviso; gastado, toda
+#   reversa (de la maniobra o del conductor) se cambia por ADELANTE hacia la rama pedida. post_avance: pasos después de
+#   terminar la maniobra en los que el límite sigue valiendo. 0 / 0 = como antes. (En la V1 de la #23 fueron ~34 pasos atrás.)
 # busca_fin / borde_min / post_bloqueo (01/12/2026 ~20:00, desktop, TAREA corrida #23: la K terminaba justo después de 18
 #   pasos atrás con la cinta perdida y el conductor normal elegía la rama 50/50). Por defecto 0 = como antes.
 #   busca_fin: si la búsqueda del borde se agota (busca + busca_atras), seguir ADELANTE hacia la rama pedida estos pasos
@@ -133,7 +141,7 @@ class ConductorBifurcacionDecidida:
     def reiniciar(self):
         self.lado = 0; self.fase = None; self.n = 0; self.n_fase = 0; self.ultimo = 0
         self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
-        self.n_tronco = 0; self.n_ad = 0; self.n_borde = 0; self.n_post = 0
+        self.n_tronco = 0; self.n_ad = 0; self.n_borde = 0; self.n_post = 0; self.n_rev_v = 0; self.n_post_av = 0
         if hasattr(self.base, "reiniciar"):
             self.base.reiniciar()
 
@@ -141,7 +149,7 @@ class ConductorBifurcacionDecidida:
         """lado: 1 = rama izquierda, -1 = rama derecha. Empieza la maniobra."""
         self.lado = lado; self.fase = "acercar" if self.acercar_cm else "buscar_atras"; self.n = 0; self.n_fase = 0
         self.ultimo = lado; self.perdido = 0; self.camino = []; self.plan = []; self.recorrido = 0.0; self.n_extra = 0
-        self.n_ad = 0; self.n_borde = 0; self.n_post = 0
+        self.n_ad = 0; self.n_borde = 0; self.n_post = 0; self.n_rev_v = 0; self.n_post_av = 0
 
     @property
     def activo(self):
@@ -158,6 +166,7 @@ class ConductorBifurcacionDecidida:
     def _terminar(self):
         self.fase = None
         self.n_post = self.post_bloqueo
+        self.n_post_av = self.post_avance
         if hasattr(self.base, "forzar_lado"):      # que el conductor normal busque del lado correcto
             self.base.forzar_lado(self.lado if self.comprometido else self.ultimo)
 
@@ -177,16 +186,29 @@ class ConductorBifurcacionDecidida:
         if self.n_post > 0:
             self.n_post -= 1
             d, g = ACTIONS[a]
-            if d > 0 and g == -self.lado:
-                return ADELANTE[0]
+            if d > 0 and (g == -self.lado or (self.post_forzar and g == 0)):
+                return ADELANTE[self.lado if self.post_forzar else 0]
+        return a
+
+    def _presupuesto(self, a):
+        """rev_presupuesto: desde el aviso, la reversa total es limitada; gastada, avanzar hacia la rama pedida."""
+        if self.rev_presupuesto and (self.fase is not None or self.n_post_av > 0) and ACTIONS[a][0] < 0:
+            if self.n_rev_v >= self.rev_presupuesto:
+                return ADELANTE[self.lado]
+            self.n_rev_v += 1
         return a
 
     def __call__(self, perc):
         if self.fase is None:
-            return self._bloquear(self.base(perc))
+            a = self._bloquear(self.base(perc))
+            if self.n_post_av > 0:
+                a = self._presupuesto(a)
+                self.n_post_av -= 1
+            return a
         a = self._decidir(perc)
         if self.fase is None:
             a = self._bloquear(a)
+        a = self._presupuesto(a)
         d, g = ACTIONS[a]
         self.recorrido += M_ADELANTE if d > 0 else (-M_ATRAS if d < 0 else 0.0)
         self.n_ad += d > 0
