@@ -28,7 +28,13 @@ Reglas:
 - **Lo que hay en `registros_pi/02dic/`:**
   - CSV y resúmenes de las 5 corridas, y `lineas_de_tiempo_48-52.txt`;
   - en `videos/`, 4 videos de la usuaria (#48-#51) y hojas de cuadros en jpg.
-- **Trabajar SOBRE LA ÚLTIMA VERSIÓN** (`git pull`, hoy la v21). Todo lo demás de la v19 (regla de colores, verde de 3 s
+- **LA BASE ES LA v19** (etiqueta git `prueba-02dic-v19`): es la que mejor funcionó en la pista y la usuaria pidió
+  guardarla. Desde ella solo cambiaron 3 archivos (`git diff prueba-02dic-v19 HEAD`):
+  - `bifurcacion_decidida.py`: v21, `reversa_ver`, que se puede apagar con `PARAMETROS = dict(PARAMETROS_K)`;
+  - `interfaz_carro.py`: v20, número de corrida;
+  - `verificar_funciones.py`.
+  Si una propuesta no mejora en la pista, se vuelve a la v19. Nada de versiones anteriores a la v19.
+- **Trabajar SOBRE LA ÚLTIMA VERSIÓN** (`git pull`, hoy la v21 = v19 + esos cambios). Todo lo demás de la v19 (regla de colores, verde de 3 s
   seguidos, PEGADO, conductor D2, reloj monótono, reinicio del ESP32, PWM 110, número de corrida en la interfaz) FUNCIONA
   en la pista: no se toca ni se copia nada viejo encima.
 - **Tareas (detalle en el .md):**
