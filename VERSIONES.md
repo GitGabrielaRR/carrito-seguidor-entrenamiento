@@ -11,6 +11,16 @@
 > Si se cambia una funcionalidad a propósito (con permiso de la usuaria), se actualizan esta tabla y
 > `verificar_funciones.py` en el MISMO commit, y se agrega una fila al historial.
 
+## ⭐ VERSIÓN PARA LA PRUEBA DEL 02/12 (primera hora): **v19** — etiqueta git `prueba-02dic-v19`
+
+La usuaria la aprobó el 01/12 en la noche: "el carrito hace el circuito súper bien". Lo único que fallaba (se quedaba
+pegado) eran las pilas AA de los motores en ~5 V: se cambian. **No cambiar NADA de lo activo hasta después de esa prueba.**
+Contenido: conductor **D2** (sin `deriv_reset`), V forzada **K** (`acercar_cm` 0, `comprometido` 1, sin límite literal),
+verde **3 s seguidos** (`VERDE_MODO = "camino"`) con la protección de bloqueo (F2h), regla de colores con protección de
+10 cm / 8 s, detector de PEGADO con la calibración (v19), reloj monótono, reinicio del ESP32, PWM 110.
+md5 en la Pi: `pi_conducir.py` a633557c…, `bifurcacion_decidida.py` edef73c2…, `conductor_predictivo.py` 4acd0dc3…,
+`retroceso_camino.py` 2495d344…. Para volver a ella: `git checkout prueba-02dic-v19 -- <archivo>`.
+
 ## Funcionalidades que NO se pueden perder
 
 | # | Funcionalidad | Dónde | Por qué / pedido | Desde |
@@ -56,4 +66,4 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v16 | 01/12 ~20:45 | laptop | Arreglo del bloqueo de la corrida #26 (se pegó en la reversa lenta del verde y el empujón nunca se ejecutaba): F2h | `8966a89` |
 | v17 | 01/12 ~21:30 | desktop + laptop | Prueba elegida por la usuaria: V con límite literal de reversa (`PARAMETROS_K_FRENO`) y `deriv_reset=1` en el conductor (arregla el giro a la izquierda de la V1 de la #23). En el simulador el límite sale peor: decide la pista | `75b87b6` |
 | v18 | 01/12 ~21:45 | laptop | La usuaria pidió volver a la versión anterior: V = K (sin el límite literal) y conductor D2 sin `deriv_reset` (= v16) | v18 |
-| **v19** | **01/12 ~22:10** | laptop | **Detector de PEGADO con la calibración: quita los frenazos falsos en rectas (corrida #32) y sigue detectando los pegues reales (#26)** | este commit |
+| **v19 ⭐** | **01/12 ~22:10** | laptop | **Detector de PEGADO con la calibración: quita los frenazos falsos en rectas (corrida #32) y sigue detectando los pegues reales (#26)** | este commit |

@@ -1,7 +1,7 @@
 # TAREA PARA EL CLAUDE DEL DESKTOP
 
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
-> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~21:00 (v16)**.
+> **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
 ## 0. Cómo nos comunicamos
 
@@ -20,6 +20,17 @@ Reglas:
    (GPU = CPU vuelta por vuelta). La referencia es siempre `sim_realista.py` en el procesador.
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
+
+## ⭐ CONGELADO (01/12 ~22:30): la v19 es la versión de la prueba del 02/12 — NO cambiar lo activo
+
+La usuaria aprobó la **v19** (etiqueta git **`prueba-02dic-v19`**): "el carrito hace el circuito súper bien". Lo que fallaba
+(se quedaba pegado) eran las **pilas AA de los motores en ~5 V** (con pilas nuevas dan 6,6 V): no es del código. Hasta que
+la usuaria pruebe y diga otra cosa:
+- **No cambies** los valores ACTIVOS (`VARIANTES["predictivo"]`, `bifurcacion_decidida.PARAMETROS`, `VERDE_MODO`, constantes
+  de `pi_conducir.py`, `config_carro.py`). Puedes seguir investigando, pero solo como variantes con nombre, apagadas, o en
+  una rama aparte; `verificar_funciones.py` TODO OK y que el comportamiento por defecto quede idéntico a la v19.
+- Nota para el simulador: los pegues reales de la #33 (110-116 s: arrancando adelante-izq al tope; 179-183 s: arrancando
+  recto con los dos sensores sobre la cinta) eran falta de fuerza por pilas bajas.
 
 ## PISTA COMPLETA (01/12 ~21:00): foto para ajustar el simulador → `registros_pi/foto_pista_completa.webp`
 
