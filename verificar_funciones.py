@@ -92,6 +92,11 @@ chequeo("F2f la reversa del verde es SEGUIDA: 58 pasos (3 s menos la pausa de gi
         len(dados) >= 55 and all(P.ACTIONS[x[0]][0] < 0 and x[1] for x in dados), f"{len(dados)} pasos")
 chequeo("F2g el camino deshace el giro (adelante-der -> atrás-der)", P.ACTIONS[dados[0][0]] == (-1, -1), P.ACTIONS[dados[0][0]])
 
+_fp = inspect.getsource(P)
+chequeo("F2h si se pega en el verde: el empujón va ANTES que la reversa lenta, sigue a la velocidad normal y hay seguro de tiempo",
+        _fp.index("elif empuje:") < _fp.index("elif lenta and hasattr(act, \"reversa_lenta\")") and "retro_rapida" in _fp
+        and getattr(P, "RETRO_TOPE_SEG", 0) > 0)
+
 print("F3. Conductor como corre en la Pi")
 c = crear("predictivo", busqueda=C.BUSQUEDA_PI, inercia=0)
 chequeo("F3a tope de reversa <= 15 (pedido)", c.max_reversa <= 15, c.max_reversa)

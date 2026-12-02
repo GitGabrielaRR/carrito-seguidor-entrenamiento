@@ -1,0 +1,46 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #26
+Parado: se pidió parar.
+1323 pasos (69.2 s), 56.3% en reversa.
+Segmentos de color: rojo 1, verde 1, azul 0, amarillo (bifurcaciones) 0.
+Registro guardado en registros/20261201_181842_corrida026_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: der
+Calibración de la cinta: {'izq': {'blanco': 14.289473684210526, 'negro': 2655}, 'der': {'blanco': 17.263157894736842, 'negro': 2898}, 'fecha': '2026-12-01 14:51'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '125', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq          360   27.2 %
+  adelante-der       306   23.1 %
+  atras-centro       234   17.7 %
+  girando-quieto     178   13.5 %
+  adelante-izq        92    7.0 %
+  adelante-centro     92    7.0 %
+  atras-der           61    4.6 %
+
+Eventos (23):
+  t    3.19 s  ROJO:cambiar_velocidad
+  t   56.02 s  retroceder por el camino: plan de 92 pasos en reversa
+  t   56.02 s  VERDE:retroceder
+  t   57.70 s  PEGADO: frenar 1 paso para volver a dar impulso
+  t   58.33 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   58.91 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   59.49 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   60.06 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   60.64 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   61.21 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   61.79 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   62.36 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   62.94 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   63.52 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   64.09 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   64.67 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   65.24 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   65.82 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   66.39 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   66.97 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   67.54 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   68.12 s  PEGADO otra vez: 3 pasos al otro sentido
+  t   68.69 s  PEGADO otra vez: 3 pasos al otro sentido

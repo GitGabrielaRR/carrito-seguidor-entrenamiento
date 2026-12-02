@@ -21,6 +21,16 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## AVISO (01/12 ~20:45, v16): arreglado un BLOQUEO en el verde (corrida #26)
+
+`registros_pi/20261201_181842_corrida026_predictivo.csv`: a los 57,9 s, en la reversa LENTA del verde (`rl` = 100), el motor
+se trabó (crudos fijos 956/1811). El detector de PEGADO pedía el empujón, pero en `pi_conducir.py` la rama de la reversa lenta
+iba ANTES que la del empujón: el empujón nunca se ejecutaba, `retro.paso` tampoco (espera a que `empuje` sea 0) y la acción no
+terminaba nunca. **Arreglo (v16, F2h):** el empujón va antes; tras un pegue en el verde el resto de la reversa usa la
+velocidad normal (`retro_rapida`); y un seguro `RETRO_TOPE_SEG = 4 s` termina la acción si algo la traba. Comprobado con una
+simulación del motor trabado (antes: bloqueo; ahora completa la vuelta). Si tocas esa parte de `pi_conducir.py`, conserva F2h.
+**Para el simulador:** modelar que la reversa LENTA (`rl` 100) a veces se traba (la usuaria también vio que con PWM 100 se pega).
+
 ## RESPUESTA (01/12 ~20:30): lecturas crudas del final de la maniobra en las dos V de la #23
 
 Ya están en **`registros_pi/caso23_final_maniobra.md`**: 25 pasos antes y 30 después del final de la maniobra en V1 (falló) y

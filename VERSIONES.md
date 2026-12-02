@@ -25,6 +25,7 @@
 | F5a | Si el ESP32 deja de mandar lecturas: **pulso de reinicio** y espera 1 s antes de parar | `pi_hardware.ESP.reiniciar_esp`, `ESPERA_REINICIO_SEG` | El ESP32 se quedó colgado (corrida 08:44) | 01/12 |
 | F5i | Los tiempos se miden con **`time.monotonic()`** (no saltan si la Pi sincroniza la hora por internet) | `pi_conducir`, `pi_hardware`, `interfaz_carro` | La corrida #11 se paró por un "12 s sin línea" falso: el reloj saltó 33 min | 01/12 |
 | F5b | Sin límite de tiempo (se para con Detener); para tras **12 s** sin línea | `config_carro` | Pedido | 30/11 |
+| F2h | Si se **pega durante la reversa del verde**: el empujón se ejecuta (va antes que la reversa lenta), el resto de la reversa sigue a la velocidad normal (`retro_rapida`) y la acción tiene un seguro de tiempo (`RETRO_TOPE_SEG`) | `pi_conducir` | Corrida #26: el motor se trabó con `rl` = 100 y quedó en bloqueo infinito | 01/12 |
 | F5d | Detector de **PEGADO** + empujón al otro sentido | `PEGADO_*`, `EMPUJE_PASOS` | El motor se quedaba pegado | 30/11 |
 | F5e | Velocidad 2 (rojo) **solo en rectas** | `V2_PASOS`, `V2_ERROR` | Se pasaba de las curvas | 30/11 |
 | F6 | **PWM 110** avance y reversa (con 100 se pega en la pista), impulso 170/60 ms, `rl = 100` | ajustes del ESP32 (NVS) | Pedido de la usuaria | 30/11-01/12 |
@@ -51,4 +52,5 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v12 | 01/12 ~17:20 | desktop + laptop | Simulador recalibrado con las corridas #10-#12 (desktop) y conductor J27 ACTIVO para la prueba A/B (atascos −14 a −22 % en el simulador; zigzag +7-10 %). El D2 queda en `"predictivo D2"` | v12 |
 | v13 | 01/12 ~17:50 | laptop | J27 desactivado a pedido de la usuaria: vuelve el D2. Tareas al desktop: forzar la curva en la V y verde con 3 s de reversa seguidos | `f105504` |
 | v14 | 01/12 ~18:55 | desktop + laptop | V forzada K activa (desktop: llegada torcida reproducida en el simulador; derecha torcida 82 -> 91 %). La v10 en `PARAMETROS_V10` | `52c9e8a` |
-| **v15** | **01/12 ~19:20** | desktop + laptop | **Verde: 3 s de reversa SEGUIDOS deshaciendo el camino (`VERDE_MODO = "camino"`, desktop), activado a pedido de la usuaria** | este commit |
+| v15 | 01/12 ~19:20 | desktop + laptop | Verde: 3 s de reversa SEGUIDOS deshaciendo el camino (`VERDE_MODO = "camino"`, desktop), activado a pedido de la usuaria | `d760cc0` |
+| **v16** | **01/12 ~20:45** | laptop | **Arreglo del bloqueo de la corrida #26 (se pegó en la reversa lenta del verde y el empujón nunca se ejecutaba): F2h** | este commit |

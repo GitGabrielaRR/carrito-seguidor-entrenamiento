@@ -287,6 +287,7 @@ def correr(a, interfaz=None, estado=None):
     empuje = 0; dir_empuje = 0; ultimo_pegado = -10 ** 6   # empujón al otro sentido si se vuelve a pegar
     pendiente = False                             # tras la pausa del giro, ejecutar la acción decidida
     retro = None; retro_lenta = False             # acción retroceder (verde): RetrocesoCamino o RetrocesoVerde
+    retro_rapida = False                          # (01/12, corrida #26) se pegó en el verde: terminar a la velocidad normal
     hist_acciones = deque(maxlen=HISTORIAL_MAX)   # últimas acciones EJECUTADAS (d, g, lenta), sin pausas ni frenos
     freno_v2 = 0                                  # pasos de freno pendientes al salir de la velocidad 2
     n_reinicios_esp = 0                           # veces que el ESP32 dejó de mandar lecturas y volvió
@@ -308,7 +309,7 @@ def correr(a, interfaz=None, estado=None):
     def aplicar(respuesta):
         """Hace lo que se decidió (por config_colores.py, la interfaz o el teclado).
         Devuelve un motivo si hay que terminar la corrida."""
-        nonlocal rama_elegida, velocidad, forzada, forzada_hasta, v2_activa, n_recto_v2, retro
+        nonlocal rama_elegida, velocidad, forzada, forzada_hasta, v2_activa, n_recto_v2, retro, retro_rapida
         t = reloj()
         if respuesta in ("izq", "der", "rama"):
             if respuesta != "rama":                 # "rama" = la que ya estaba elegida
@@ -320,6 +321,7 @@ def correr(a, interfaz=None, estado=None):
         elif respuesta == "retroceder":
             forzada, forzada_hasta = "retroceder", t + CC.RETROCEDER_SEG
             retro = (RetrocesoCamino(list(hist_acciones)) if VERDE_MODO == "camino" else RetrocesoVerde())
+            retro_rapida = False
             if VERDE_MODO == "camino":
                 eventos.append((round(t, 2), f"retroceder por el camino: plan de {len(retro.plan)} pasos en reversa"))
         elif respuesta in ("velocidad", "v1", "v2"):
@@ -361,7 +363,12 @@ def correr(a, interfaz=None, estado=None):
                             forzada_hasta += C.DT            # los pasos de regreso no cuentan en los 3 s
                         if retro.intentos != intentos:
                             eventos.append((round(t, 2), "retroceder: pasó la cinta, vuelve al último negro"))
-                lenta = retro_lenta and retro is not None
+                # (01/12, corrida #26) seguro: la acción del verde nunca dura más de RETRO_TOPE_SEG después de su tiempo
+                # (con el motor trabado quedaba esperando un empujón que no se ejecutaba: bloqueo infinito)
+                if retro is not None and t > forzada_hasta + RETRO_TOPE_SEG:
+                    eventos.append((round(t, 2), "retroceder: se terminó por tiempo (seguro)"))
+                    retro = None; forzada = None; retro_lenta = False; empuje = 0
+                lenta = retro_lenta and retro is not None and not retro_rapida
             else:
                 forzada = None; parar_ahora = False; retro = None
                 if not pre_giro and not empuje and not pendiente:   # mientras gira o se suelta, espera
@@ -387,6 +394,9 @@ def correr(a, interfaz=None, estado=None):
                         destrabar = True
                         eventos.append((round(t, 2), "PEGADO: frenar 1 paso para volver a dar impulso"))
                     ultimo_pegado = pasos
+                    if retro is not None and not retro_rapida:
+                        retro_rapida = True             # la reversa lenta (rl) se trabó: seguir con la normal (vr)
+                        eventos.append((round(t, 2), "retroceder: se pegó con la reversa lenta, sigue a la velocidad normal"))
             s = perc.estado()
             # girar ANTES de cambiar de sentido: frenar con las ruedas ya hacia el lado nuevo (ver ESPERA_GIRO)
             d_n, g_n = ACTIONS[accion]
@@ -401,14 +411,14 @@ def correr(a, interfaz=None, estado=None):
                 pre_giro = C.ESPERA_GIRO
             if a.sin_motores or parar_ahora or destrabar:
                 act.parar(); d_ant, g_ant = 0, 0
-            elif lenta and hasattr(act, "reversa_lenta") and not pre_giro:
-                act.reversa_lenta(g_n); d_ant, g_ant = -1, g_n; pendiente = False
-                hist_acciones.append((-1, g_n, True))
-            elif empuje:
+            elif empuje:                              # (01/12, corrida #26) ANTES que la reversa lenta del verde
                 act.mover(dir_empuje, g_ant); empuje -= 1; girando_quieto = "empuje"; hist_crudo.clear()
                 hist_acciones.append((dir_empuje, g_ant, False))
                 if not empuje:
                     d_ant = dir_empuje                # la siguiente orden cambia de sentido: impulso nuevo
+            elif lenta and hasattr(act, "reversa_lenta") and not pre_giro:
+                act.reversa_lenta(g_n); d_ant, g_ant = -1, g_n; pendiente = False
+                hist_acciones.append((-1, g_n, True))
             elif pre_giro:
                 act.mover(0, g_n); pre_giro -= 1; girando_quieto = True; hist_crudo.clear()
                 g_ant = g_n                           # las ruedas ya van hacia el lado nuevo
@@ -633,6 +643,7 @@ def accion_reversa_siguiendo(perc, paso=0):
 
 VOLVER_EXTRA = 8            # retroceder (verde): pasos de más hacia adelante si al deshacer el camino no la ve (sim: 4 -> 8, 92 %)
 VOLVER_INTENTOS = 4         # veces que puede volver a la cinta en una misma acción
+RETRO_TOPE_SEG = 4.0        # seguro: la acción del verde termina a más tardar esto después de su tiempo
 RETRO_EXTRA_MAX = 60        # pasos de más (3 s) que puede durar la acción por las vueltas a la cinta
 
 
