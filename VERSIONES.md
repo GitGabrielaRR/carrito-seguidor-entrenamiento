@@ -26,7 +26,7 @@
 | F5i | Los tiempos se miden con **`time.monotonic()`** (no saltan si la Pi sincroniza la hora por internet) | `pi_conducir`, `pi_hardware`, `interfaz_carro` | La corrida #11 se paró por un "12 s sin línea" falso: el reloj saltó 33 min | 01/12 |
 | F5b | Sin límite de tiempo (se para con Detener); para tras **12 s** sin línea | `config_carro` | Pedido | 30/11 |
 | F2h | Si se **pega durante la reversa del verde**: el empujón se ejecuta (va antes que la reversa lenta), el resto de la reversa sigue a la velocidad normal (`retro_rapida`) y la acción tiene un seguro de tiempo (`RETRO_TOPE_SEG`) | `pi_conducir` | Corrida #26: el motor se trabó con `rl` = 100 y quedó en bloqueo infinito | 01/12 |
-| F5d | Detector de **PEGADO** + empujón al otro sentido | `PEGADO_*`, `EMPUJE_PASOS` | El motor se quedaba pegado | 30/11 |
+| F5d | Detector de **PEGADO** + empujón al otro sentido; desde v19 decide "a medias sobre la cinta" con la **calibración** (`PEGADO_MEDIAS`), no con números fijos | `PEGADO_*`, `EMPUJE_PASOS` | El motor se quedaba pegado; corrida #32: avisos falsos en rectas | 30/11, 01/12 |
 | F5e | Velocidad 2 (rojo) **solo en rectas** | `V2_PASOS`, `V2_ERROR` | Se pasaba de las curvas | 30/11 |
 | F6 | **PWM 110** avance y reversa (con 100 se pega en la pista), impulso 170/60 ms, `rl = 100` | ajustes del ESP32 (NVS) | Pedido de la usuaria | 30/11-01/12 |
 | F7 | Firmware: clasificador de color por mezcla (rojo vs amarillo); **flashear solo la app en 0x10000** | `esp32/carrito_esp32` | El borde del rojo se leía amarillo; flashear el merged borró la NVS | 30/11 |
@@ -55,4 +55,5 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v15 | 01/12 ~19:20 | desktop + laptop | Verde: 3 s de reversa SEGUIDOS deshaciendo el camino (`VERDE_MODO = "camino"`, desktop), activado a pedido de la usuaria | `d760cc0` |
 | v16 | 01/12 ~20:45 | laptop | Arreglo del bloqueo de la corrida #26 (se pegó en la reversa lenta del verde y el empujón nunca se ejecutaba): F2h | `8966a89` |
 | v17 | 01/12 ~21:30 | desktop + laptop | Prueba elegida por la usuaria: V con límite literal de reversa (`PARAMETROS_K_FRENO`) y `deriv_reset=1` en el conductor (arregla el giro a la izquierda de la V1 de la #23). En el simulador el límite sale peor: decide la pista | `75b87b6` |
-| **v18** | **01/12 ~21:45** | laptop | **La usuaria pidió volver a la versión anterior: V = K (sin el límite literal) y conductor D2 sin `deriv_reset` (= v16)** | este commit |
+| v18 | 01/12 ~21:45 | laptop | La usuaria pidió volver a la versión anterior: V = K (sin el límite literal) y conductor D2 sin `deriv_reset` (= v16) | v18 |
+| **v19** | **01/12 ~22:10** | laptop | **Detector de PEGADO con la calibración: quita los frenazos falsos en rectas (corrida #32) y sigue detectando los pegues reales (#26)** | este commit |

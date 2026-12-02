@@ -1,0 +1,37 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #32
+Parado: se pidió parar.
+4031 pasos (216.9 s), 42.4% en reversa.
+Segmentos de color: rojo 1, verde 1, azul 1, amarillo (bifurcaciones) 1.
+Registro guardado en registros/20261201_184458_corrida032_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 14.289473684210526, 'negro': 2655}, 'der': {'blanco': 17.263157894736842, 'negro': 2898}, 'fecha': '2026-12-01 14:51'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '110', 'v2': '125', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  atras-izq         1173   29.1 %
+  adelante-der      1146   28.4 %
+  girando-quieto     658   16.3 %
+  adelante-centro    385    9.6 %
+  adelante-izq       252    6.3 %
+  frenado            199    4.9 %
+  atras-der          180    4.5 %
+  atras-centro        32    0.8 %
+  empuje               6    0.1 %
+
+Eventos (12):
+  t    3.05 s  ROJO:frenar
+  t   17.59 s  PEGADO: frenar 1 paso para volver a dar impulso
+  t   46.18 s  VERDE:cambiar_velocidad
+  t   82.20 s  retroceder por el camino: plan de 72 pasos en reversa
+  t   82.20 s  AZUL:retroceder
+  t   85.21 s  retroceder: terminó sin ver la cinta, sigue el conductor
+  t  151.08 s  AMARILLO:elegir_rama->der
+  t  165.21 s  PEGADO: frenar 1 paso para volver a dar impulso
+  t  167.09 s  PEGADO otra vez: 3 pasos al otro sentido
+  t  170.29 s  PEGADO: frenar 1 paso para volver a dar impulso
+  t  170.87 s  PEGADO otra vez: 3 pasos al otro sentido
+  t  173.70 s  PEGADO: frenar 1 paso para volver a dar impulso

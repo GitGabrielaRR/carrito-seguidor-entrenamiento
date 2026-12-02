@@ -120,6 +120,7 @@ class ContadorColores:
 # cambiar de sentido. Se frena 1 paso para que la siguiente orden vuelva a dar el impulso. En los registros del
 # 30/11 solo se activa en los momentos en que el carro estaba quieto 1-2,5 s.
 PEGADO_PASOS = 8
+PEGADO_MEDIAS = (0.15, 0.85)  # un sensor "a medias" sobre la cinta (lectura normalizada con la calibración)
 PEGADO_CRUDO = 50           # variación máxima de la lectura cruda (0-4095) para decir "no se movió"
 # si se vuelve a pegar antes de PEGADO_REPITE pasos (2 s): EMPUJE_PASOS pasos en el sentido CONTRARIO (para
 # soltarse) y después sigue con lo que estaba haciendo (con un impulso nuevo al cambiar de sentido)
@@ -384,7 +385,11 @@ def correr(a, interfaz=None, estado=None):
                 li = [c[0] for c in hist_crudo]; ld = [c[1] for c in hist_crudo]
                 # al menos un sensor A MEDIAS sobre la cinta (400-3500): ahí cualquier movimiento cambia la lectura.
                 # Con los dos completamente sobre la cinta la lectura llega al tope y no cambia aunque avance.
-                a_medias = any(400 < sum(x) / len(x) < 3500 for x in (li, ld))
+                # (01/12, corrida #32) "a medias" según la CALIBRACIÓN (0,15-0,85), no con números fijos (400-3500): tras
+                # recalibrar, el sensor izquierdo da ~3000 sobre negro total y en una recta centrada (lecturas fijas) el
+                # detector creía que estaba trabado: frenaba y retrocedía 3 pasos ("se queda pegado").
+                nm = cal.normalizar((sum(li) / len(li), sum(ld) / len(ld)))
+                a_medias = any(PEGADO_MEDIAS[0] < x < PEGADO_MEDIAS[1] for x in nm)
                 if a_medias and max(li) - min(li) < PEGADO_CRUDO and max(ld) - min(ld) < PEGADO_CRUDO:
                     espera_destrabe = 10; hist_crudo.clear()
                     if pasos - ultimo_pegado < PEGADO_REPITE and d_ant != 0:

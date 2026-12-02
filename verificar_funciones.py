@@ -114,6 +114,8 @@ chequeo("F5a reinicio del ESP32 si deja de mandar lecturas", hasattr(H.ESP, "rei
 chequeo("F5b sin límite de tiempo (se para con Detener)", C.TIEMPO_MAX_SEG == 0, C.TIEMPO_MAX_SEG)
 chequeo("F5c para tras 12 s sin línea", C.PARO_SIN_LINEA_SEG == 12.0, C.PARO_SIN_LINEA_SEG)
 chequeo("F5d detector de PEGADO y empujón", all(hasattr(P, k) for k in ("PEGADO_PASOS", "PEGADO_CRUDO", "EMPUJE_PASOS")))
+chequeo("F5d2 el detector de PEGADO usa la calibración (no se activa en una recta sobre la cinta)",
+        hasattr(P, "PEGADO_MEDIAS") and "cal.normalizar((sum(li)" in inspect.getsource(P))
 chequeo("F5e velocidad 2 (rojo) solo en rectas", hasattr(P, "V2_PASOS") and hasattr(P, "V2_ERROR"))
 chequeo("F5f pausa de giro antes de cambiar de sentido", C.ESPERA_GIRO >= 1)
 chequeo("F5g ajuste de luz apagado", C.AJUSTE_LUZ is False)
