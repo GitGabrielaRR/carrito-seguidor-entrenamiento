@@ -52,7 +52,7 @@ BIF_PARAMS = ["buscar_atras", "reversa", "giro_reversa", "avance_min", "avance",
               "reversa_max_cm", "ventana_ad", "busca_fin", "borde_min", "post_bloqueo",
               "rev_presupuesto", "post_avance", "post_forzar", "reversa_ver", "reversa_ver_min", "reversa_ver_extra",
               "busca_ciclos", "busca_atras_ciclo", "busca_ciclo_recto", "fija_der", "fija_rev", "fija_av_min",
-              "fija_av_max", "fija_tras", "fija_si_perdido"]
+              "fija_av_max", "fija_tras", "fija_si_perdido", "fija_ciclos", "fija_av_ciclo"]
 assert set(BIF_PARAMS) == set(BD.PARAMETROS), set(BIF_PARAMS) ^ set(BD.PARAMETROS)
 MAXB = 4                     # bifurcaciones máximas por pista
 NSI = 9 + 4 * MAXB           # enteros por semilla (enum SI_*)
@@ -378,6 +378,7 @@ def verificar(n_cands=12, n_sem=60, procesos=None):
                      bif_busca_atras_ciclo=rng.randint(1, 10), bif_busca_ciclo_recto=rng.randint(0, 1),
                      bif_fija_der=rng.randint(0, 1), bif_fija_rev=rng.randint(0, 15), bif_fija_av_min=rng.randint(0, 10),
                      bif_fija_av_max=rng.randint(5, 40), bif_fija_tras=rng.randint(0, 15), bif_fija_si_perdido=rng.randint(0, 1),
+                     bif_fija_ciclos=rng.randint(0, 6), bif_fija_av_ciclo=rng.randint(1, 15),
                      bif_cortar=rng.randint(0, 1), bif_avance_min=rng.randint(0, 20))
             c.update(bif_acercar_cm=0, bif_atras_extra=rng.randint(0, 8), bif_atras_extra_der=rng.randint(0, 14),
                      bif_reversa_der=rng.randint(-1, 16), bif_avance_der=rng.randint(-1, 22),

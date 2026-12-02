@@ -4,6 +4,34 @@
 
 ---
 
+## 02/12/2026 ~14:20: GIRO POR TRAMOS en la V derecha (idea de la usuaria) — `PARAMETROS_TRAMOS`, no activa
+
+La usuaria: "puede que pida más reversa, pero lo puede hacer por tractos; no tiene que agarrar la vuelta completa. El carro
+sabe que está atrás y hace pequeñas correcciones hacia la derecha."
+
+**Código nuevo** (Python + kernel GPU, `sim_gpu.py --verificar` OK 720/720 en todos los escenarios, también con valores al
+azar de lo nuevo): `fija_ciclos` / `fija_av_ciclo` en la maniobra fija. Si avanzando a la derecha no toca la cinta en
+`fija_av_ciclo` pasos, vuelve a hacer `fija_rev` pasos atrás con la nariz a la derecha y otra vez adelante, hasta
+`fija_ciclos` veces (una vuelta en varias maniobras: el carro rota casi en el lugar). 0 = como antes.
+
+**`PARAMETROS_TRAMOS`** (mejor de 3.000 combinaciones en la GPU, 10.000 vueltas): siempre que pide la derecha, 8 atrás + 6
+adelante, hasta 5 tramos; al tocar la cinta 4 más y sigue la línea; umbral 0,25.
+
+| 10.000 vueltas | Recto (videos): completa / izq / der | Recto, luz de hoy | Nariz 0-15° a la der | Perdido, corrido izq (modelo #48-#52) | Termina detrás del amarillo: mediana / p90 |
+| --- | --- | --- | --- | --- | --- |
+| v22 activa | 86 / 96 / 90 % | 84 / 95 / 89 % | 86 / 95 / 91 % | 83 / 86 / 64 % | 13 / 25 cm |
+| K (v19) | 91 / 97 / 94 % | 88 / 95 / 93 % | 90 / 96 / 93 % | 82 / 88 / 54 % | 10,5 / 16,5 cm |
+| **TRAMOS** | 84 / 96 / 88 % | 81 / 94 / 86 % | 82 / 95 / 89 % | 77 / 78 / 42 % | **3,5 / 8,5 cm** |
+
+("Detrás del amarillo": lo máximo que el carro queda más atrás del punto donde vio el amarillo, a lo largo de la pista, 300
+vueltas con V derecha llegando recto. La reversa TOTAL sumando tramos es ~27 cm, pero intercalada con avances.)
+
+**Lectura:** la idea funciona en el simulador: casi la misma derecha que la v22 sin perder terreno (no vuelve a la esquina
+anterior). Lo que pierde es la llegada "perdido y corrido a la izquierda", que es un modelo, no lo que se ve en los videos de
+hoy (11:44/11:47: llega recto sobre la cinta al amarillo). **Recomendación para la pista: `PARAMETROS = dict(PARAMETROS_TRAMOS)`.**
+
+---
+
 ## 02/12/2026 ~13:30: la "sin reversa" salía mal por un ERROR del desktop; corregida (reversa CORTA, no activa)
 
 La usuaria: "no tiene sentido que salga tan mal"; "no es sin reversa, es con una reversa reducida"; "el carro suele estar
