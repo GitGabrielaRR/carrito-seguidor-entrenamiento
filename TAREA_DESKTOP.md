@@ -3,6 +3,15 @@
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
 > **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
+## ✅ (02/12) LA v24 FUNCIONA EN LA PISTA: "lo hizo muy bien" (usuaria). Etiqueta `funciona-02dic-v24`
+
+La V a la derecha con reversa corta (`PARAMETROS_REVERSA_CORTA`) salió muy bien en la pista, aunque el simulador le daba
+69 %: **el simulador subestima esta maniobra** (probablemente el radio de giro real es más cerrado que 75 cm). Desde ahora:
+- La base es la **v24**. Las propuestas nuevas (luz, TRAMOS...) se comparan contra ella y quedan APAGADAS hasta que la
+  laptop las active.
+- Recalibrar el simulador para que la v24 salga bien (radio de giro).
+- Sigue la prioridad de la LUZ para la presentación de mañana.
+
 ## 0. Cómo nos comunicamos
 
 | Archivo | Quién lo escribe | Para qué |

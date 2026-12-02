@@ -11,6 +11,15 @@
 > Si se cambia una funcionalidad a propósito (con permiso de la usuaria), se actualizan esta tabla y
 > `verificar_funciones.py` en el MISMO commit, y se agrega una fila al historial.
 
+## ✅ VERSIONES QUE FUNCIONAN EN LA PISTA (aprobadas por la usuaria). Para volver a una: `git checkout <etiqueta> -- <archivo>`
+
+| Versión | Etiqueta git | Aprobada | Qué tiene | md5 de los archivos en la Pi |
+| --- | --- | --- | --- | --- |
+| **v24** | `funciona-02dic-v24` | 02/12 tarde: "lo hizo muy bien" | la v19 + V a la derecha con **reversa corta** (`PARAMETROS_REVERSA_CORTA`: ~13 cm atrás con la nariz a la derecha, adelante hasta tocar la línea, tope 18 pasos, umbral 0,25) + número de corrida en la interfaz | `bifurcacion_decidida.py` ba40c903…, `interfaz_carro.py` 49c0b754…, el resto = v19 |
+| **v19** | `prueba-02dic-v19` | 01/12 noche: "el circuito súper bien" | conductor D2, V forzada K, verde 3 s seguidos, PEGADO con calibración | `bifurcacion_decidida.py` edef73c2…, `pi_conducir.py` a633557c… |
+
+Cualquier cambio nuevo se hace SOBRE la última que funciona (hoy la v24) y si en la pista sale peor se vuelve a ella.
+
 ## ⭐ VERSIÓN PARA LA PRUEBA DEL 02/12 (primera hora): **v19** — etiqueta git `prueba-02dic-v19`
 
 La usuaria la aprobó el 01/12 en la noche: "el carrito hace el circuito súper bien". Lo único que fallaba (se quedaba
@@ -72,4 +81,4 @@ Lo que NO hay que reintentar (empeora en el simulador): `ciclo_seguir > 3`, `des
 | v21 | 02/12 ~11:00 | laptop | V: K2 = K + `reversa_ver` (la reversa para al ver la cinta). Pedido de la usuaria para probar en la pista. Volver a v19: `PARAMETROS = dict(PARAMETROS_K)` | este commit |
 | v22 | 02/12 ~12:15 | desktop + laptop | V derecha: maniobra FIJA (idea de la usuaria: atrás nariz-derecha con tope duro, adelante a la derecha hasta tocar la cinta y seguir empujando) solo si llega perdido (`fija_si_perdido`). Simulador recalibrado con la pista: der 40 % (v21) -> 74 %. Volver: v21 `dict(PARAMETROS_K2)`, v19 `dict(PARAMETROS_K)` | este commit |
 | v23 | 02/12 ~13:45 | desktop + laptop | v22 + `umbral` 0,25 en la V (con la luz/calibración de hoy la cinta se lee 0,31-0,36 y la V no la veía). Lista sin activar: `PARAMETROS_SIN_REVERSA` (reversa corta ~13 cm) | este commit |
-| v24 | 02/12 | desktop + laptop | V derecha con **reversa corta** (`PARAMETROS_REVERSA_CORTA`: ~13 cm atrás nariz-derecha, adelante hasta tocar la línea, tope 18 pasos, umbral 0,25), a pedido de la usuaria. Simulador der 69 %. Volver: v23 `dict(PARAMETROS_V23)`, v19 `dict(PARAMETROS_K)` | este commit |
+| **v24 ✅** | 02/12 | desktop + laptop | V derecha con **reversa corta** (APROBADA en la pista, etiqueta `funciona-02dic-v24`) (`PARAMETROS_REVERSA_CORTA`: ~13 cm atrás nariz-derecha, adelante hasta tocar la línea, tope 18 pasos, umbral 0,25), a pedido de la usuaria. Simulador der 69 %. Volver: v23 `dict(PARAMETROS_V23)`, v19 `dict(PARAMETROS_K)` | este commit |
