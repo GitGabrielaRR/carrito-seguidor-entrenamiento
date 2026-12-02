@@ -85,7 +85,7 @@ PARAMETROS_K = dict(PARAMETROS, buscar_atras=33, reversa=3, giro_reversa=1, avan
 #   forzando la dirección marcada 6 pasos después (post_bloqueo + post_forzar). NO activo. En el simulador sale MUCHO peor
 #   (completa 89 -> 44 %, derecha torcida 86 -> 75 %), pero el simulador contradice a la pista en la reversa de la V.
 #   Para probarlo: PARAMETROS = dict(PARAMETROS_K_FRENO) y en conductor_predictivo.VARIANTES["predictivo"] deriv_reset=1.
-PARAMETROS_K_FRENO = dict(PARAMETROS, rev_presupuesto=20, post_avance=20, post_bloqueo=6, post_forzar=1)
+PARAMETROS_K_FRENO = dict(PARAMETROS_K, rev_presupuesto=20, post_avance=20, post_bloqueo=6, post_forzar=1)
 PARAMETROS_V9 = dict(PARAMETROS, buscar_atras=33, ventana=42, busca_atras=13, memoria=1, atras_extra_der=0,
                      buscar_atras_der=-1)
 # (01/12/2026 ~15:10, laptop, optimizar_v.py con la V MEDIDA: aviso 3-9 cm después de la división y para; 160 x 200
