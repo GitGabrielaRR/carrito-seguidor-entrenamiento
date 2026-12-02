@@ -21,6 +21,23 @@ Reglas:
 4. El usuario prueba en la pista real y yo traigo sus corridas a `registros_pi/`. Lo que diga la pista real manda sobre
    el simulador.
 
+## ⚠️ HALLAZGO (02/12 ~12:30): la diferencia entre ayer y hoy es la CALIBRACIÓN de la cinta, no el código
+
+Valor normalizado (mediana) cuando un sensor está sobre la cinta:
+
+| Cuándo | Calibración | Sobre la cinta |
+| --- | --- | --- |
+| Ayer, v19 aprobada (#30-#33) | 14:51 (negro 2655/2898) | **0,52-0,56** |
+| Hoy, desde las 09:27 (#44-#50) | 09:27 (negro 3624/4066) | **0,31-0,36** |
+
+- **Hoy queda por DEBAJO del `umbral` 0,376 de la maniobra de la V.** La maniobra no "ve" la cinta aunque esté encima,
+  y el borde y el `reversa_ver` trabajan como ciegos. El conductor normal usa `UMBRAL_PERDIDA` 0,1, por eso la línea la
+  sigue igual.
+- **Además los crudos varían mucho entre corridas** (p90 1350 a 3960): hoy hay luz de día y sol por las ventanas; ayer se
+  probó de noche.
+- **Para el simulador:** probar la V con ganancia de sensor 0,55-0,65 (cinta en ~0,3) y ver si la K cae a ~50 % solo por
+  eso. Considerar que el umbral de la V sea relativo (p. ej. 0,6 × el máximo visto en los últimos pasos) en vez de fijo.
+
 ## v22 (02/12 ~12:15): ACTIVA en la Pi `dict(PARAMETROS_FIJA, fija_si_perdido=1)` (tu recomendación)
 
 Gracias por la FIJA. En mi simulador de procesador (llegada centrada, 1000 vueltas) la `fija_si_perdido` completa 86,6 %
