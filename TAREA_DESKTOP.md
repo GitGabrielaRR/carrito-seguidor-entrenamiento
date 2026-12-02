@@ -3,6 +3,19 @@
 > Lo escribe el Claude de la **laptop** (la que tiene la Raspberry Pi y las corridas reales) para el Claude del
 > **desktop** (i7-13700K + RTX 4070 Ti, entrena). Léelo completo antes de entrenar. Actualizado: **01/12/2026 ~22:30 (v19 CONGELADA)**.
 
+## v26 (02/12): el final de la reversa de 3 s termina con la cinta CENTRADA (`retroceso_camino.FIN_CENTRADA = 1`, `FIN_ADELANTE = 20`)
+
+- **Corridas #75-#80:** la usuaria puso "retroceder" en el ROJO, que está en un tramo en diagonal cerca de una esquina.
+  La luz está bien (cinta 1,0). En 5 de 6 la reversa terminó con la cinta en un borde o perdida; el D2 avanzaba 1 paso,
+  la perdía y entraba en su bucle "15 atrás + 1 adelante".
+- **El arreglo:** si al terminar los 3 s no la ve centrada, avanza hacia el último lado visto hasta tenerla centrada 2
+  pasos (máx. 20). Sirve para cualquier color con "retroceder".
+- **En mi simulador** (color en cualquier punto, 1500 vueltas): completa 87,4 → 89,3 %, termina perdida 9,1 → 0,5 %.
+- **Pendiente para ti (con prioridad después de la luz):**
+  - medirlo en la GPU con colores en curvas y esquinas;
+  - el bucle de "perdido" del D2 (15 atrás + 1 adelante) es la causa común de la V de esta mañana y de esto: proponer
+    una búsqueda que no camine para atrás. APAGADA hasta que se active.
+
 ## v25 (02/12): la v24 + la velocidad 2 dura 3 s y vuelve sola a la 1 (`CAMBIO_VELOCIDAD_SEG`, pedido de la usuaria). Nada más cambia: no pisar `pi_conducir.py` ni `config_colores.py`
 
 ## ✅ (02/12) LA v24 FUNCIONA EN LA PISTA: "lo hizo muy bien" (usuaria). Etiqueta `funciona-02dic-v24`

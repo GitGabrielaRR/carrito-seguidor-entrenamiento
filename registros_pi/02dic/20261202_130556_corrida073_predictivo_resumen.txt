@@ -1,0 +1,24 @@
+RESUMEN DE LA CORRIDA
+========================================
+CORRIDA #73
+Parado: se pidió parar.
+147 pasos (7.8 s), 39.5% en reversa.
+Segmentos de color: rojo 1, verde 0, azul 0, amarillo (bifurcaciones) 0.
+Registro guardado en registros/20261202_130556_corrida073_predictivo.csv
+
+Conductor: predictivo | bifurcación: decidida | rama por defecto: izq
+Calibración de la cinta: {'izq': {'blanco': 16.13157894736842, 'negro': 2033}, 'der': {'blanco': 21.394736842105264, 'negro': 2722}, 'fecha': '2026-12-02 12:16'}
+Ajuste por luz al final (blanco, negro) izq/der: apagado
+Ajustes del ESP32: {'v1': '100', 'v2': '155', 'vr': '110', 'rl': '100', 'eg': '30', 'gd': '70', 'sd': '60', 'sr': '70', 'ip': '170', 'im': '60', 'si': '1', 'di': '0'}
+
+Acciones (pasos y % del total):
+  adelante-der        44   29.9 %
+  atras-izq           32   21.8 %
+  adelante-izq        26   17.7 %
+  girando-quieto      20   13.6 %
+  atras-der           16   10.9 %
+  adelante-centro      9    6.1 %
+
+Eventos (2):
+  t    1.66 s  ROJO:cambiar_velocidad
+  t    4.67 s  velocidad 1 otra vez (3 s después del cambio)
