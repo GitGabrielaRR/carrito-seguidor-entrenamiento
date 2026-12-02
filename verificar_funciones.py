@@ -108,8 +108,9 @@ print("F4. Bifurcación (V medida: al contar el amarillo los sensores ya están 
 chequeo("F4a acercar_cm = 0 (la v3 con 31 cm daba derecha 3 %)", BD.PARAMETROS.get("acercar_cm", 0) == 0, BD.PARAMETROS.get("acercar_cm"))
 chequeo("F4b comprometido = 1", BD.PARAMETROS["comprometido"] == 1)
 chequeo("F4c volver = 0 en la V", BD.PARAMETROS.get("volver", 0) == 0)
-chequeo("F4d v22: V a la derecha con la maniobra FIJA (idea de la usuaria) solo si llega perdido (corridas #48-#52)",
-        BD.PARAMETROS.get("fija_der", 0) == 1 and BD.PARAMETROS.get("fija_si_perdido", 0) == 1)
+chequeo("F4d v24: V a la derecha con reversa CORTA (pedido de la usuaria): fija, <= 14 pasos atrás, tope 18, umbral 0,25",
+        BD.PARAMETROS.get("fija_der", 0) == 1 and BD.PARAMETROS.get("fija_rev", 99) <= 14
+        and BD.PARAMETROS.get("rev_presupuesto", 0) == 18 and BD.PARAMETROS.get("umbral", 1) <= 0.25)
 
 print("F5. Seguridad y recuperación en la Pi")
 chequeo("F5a reinicio del ESP32 si deja de mandar lecturas", hasattr(H.ESP, "reiniciar_esp") and P.ESPERA_REINICIO_SEG >= 0.5)

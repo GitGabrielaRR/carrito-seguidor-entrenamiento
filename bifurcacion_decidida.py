@@ -203,7 +203,14 @@ PARAMETROS_REVERSA_CORTA = PARAMETROS_SIN_REVERSA
 PARAMETROS_TRAMOS = dict(PARAMETROS_K, fija_der=1, fija_si_perdido=0, umbral=0.25, post_forzar=0, rev_presupuesto=0,
                          fija_rev=8, fija_ciclos=5, fija_av_ciclo=6, fija_av_min=9, fija_av_max=45, fija_tras=4, busca=5,
                          busca_atras=1, busca_fin=0, ventana=62, post_bloqueo=4)
-PARAMETROS = dict(PARAMETROS_FIJA, fija_si_perdido=1)
+# (02/12/2026 ~13:45, laptop) v23 ACTIVA: la v22 + umbral 0,25 (recomendación 1 del desktop, 13:30: con la calibración de
+#   hoy la cinta se lee 0,31-0,36 y con 0,376 la maniobra no la veía y buscaba hacia atrás). Siguiente opción si igual
+#   retrocede de más: PARAMETROS = dict(PARAMETROS_SIN_REVERSA). Volver: v22 sin umbral, v19 = dict(PARAMETROS_K).
+PARAMETROS_V23 = dict(PARAMETROS_FIJA, fija_si_perdido=1, umbral=0.25)
+# (02/12/2026, laptop) v24 ACTIVA a pedido de la usuaria ("activa la reversa corta"): la V a la derecha con reversa CORTA
+#   (~13 cm, tope 18 pasos desde el amarillo) del desktop. Simulador: der 69 % (v22/v23 ~89 %) llegando recto; decide la
+#   pista. Volver: v23 = dict(PARAMETROS_V23); v19 = dict(PARAMETROS_K).
+PARAMETROS = dict(PARAMETROS_REVERSA_CORTA)
 # (01/12/2026 ~21:30, laptop) PRUEBA ELEGIDA POR LA USUARIA: "la literal" = la K + límite de reversa al tocar el
 # amarillo (rev_presupuesto 20, post_avance 20, post_bloqueo 6, post_forzar 1). OJO: en el simulador sale mucho peor
 # (completa 89 -> 43 %); la pista dijo lo contrario en la #23. Si en la pista se pierde: PARAMETROS = dict(PARAMETROS_K).
